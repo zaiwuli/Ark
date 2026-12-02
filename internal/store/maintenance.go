@@ -32,26 +32,22 @@ func (s *Store) MaintenanceStats(ctx context.Context, dbPath string) (Maintenanc
 
 // ClearPipelines deletes pipeline records by scope without ever touching real files.
 func (s *Store) ClearPipelines(ctx context.Context, scope string) (int64, error) {
-	var query string
+	var where string
 	switch scope {
 	case "completed":
-		query = `DELETE FROM pipelines WHERE state = 'completed'`
+		where = `state = 'completed'`
 	case "failed":
-		query = `DELETE FROM pipelines WHERE state IN ('failed', 'submit_failed', 'seed_cleanup_failed', 'cancelled')`
+		where = `state IN ('failed', 'submit_failed', 'seed_cleanup_failed', 'cancelled')`
 	case "terminal", "":
-		query = `DELETE FROM pipelines WHERE state IN ('completed', 'failed', 'submit_failed', 'seed_cleanup_failed', 'cancelled')`
+		where = `state IN ('completed', 'failed', 'submit_failed', 'seed_cleanup_failed', 'cancelled')`
 	case "queued":
-		query = `DELETE FROM pipelines WHERE state IN ('queued', 'cloud_prepare', 'wait_local_confirm', 'cancelled')`
+		where = `state IN ('queued', 'cloud_prepare', 'wait_local_confirm', 'cancelled')`
 	case "all":
-		query = `DELETE FROM pipelines`
+		where = `1 = 1`
 	default:
 		return 0, ErrInvalid
 	}
-	res, err := s.db.ExecContext(ctx, query)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return s.deletePipelinesWhere(ctx, where)
 }
 
 // RetryAllFailed re-queues all definitely failed pipelines.

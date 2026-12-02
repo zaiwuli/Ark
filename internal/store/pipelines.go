@@ -473,8 +473,33 @@ func (s *Store) DeletePipeline(ctx context.Context, id string, force bool) error
 			return ErrPipelineBusy
 		}
 	}
-	_, err = s.db.ExecContext(ctx, `DELETE FROM pipelines WHERE id = ?`, id)
+	_, err = s.deletePipelinesWhere(ctx, `id = ?`, id)
 	return err
+}
+
+// deletePipelinesWhere deletes matching pipelines and tombstones archive identities among them,
+// so cloud/local scans never re-adopt an archive the user explicitly removed.
+func (s *Store) deletePipelinesWhere(ctx context.Context, where string, args ...any) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO archive_ignores(identity, name, created_at)
+		SELECT identity, name, ? FROM pipelines
+		WHERE kind IN ('cloud_archive', 'local_archive') AND (`+where+`)
+	`, append([]any{time.Now().Unix()}, args...)...); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM pipelines WHERE `+where, args...)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 func (s *Store) RecordEvent(ctx context.Context, pipelineID, kind, stage, message string, notify bool) error {
@@ -577,8 +602,9 @@ func (s *Store) CreateLocalArchivePipeline(ctx context.Context, in LocalArchiveI
 			id, kind, identity, source_id, name, size, target_date,
 			state, stage, auto_extract, next_run_at,
 			locator_json, policy_json, created_at, updated_at
-		) VALUES(?, 'local_archive', ?, ?, ?, ?, ?, 'local_extract', 'local_extract', 1, ?, ?, ?, ?, ?)
-	`, id, in.Identity, in.SourceID, in.Name, in.Size, in.TargetDate, now, in.LocatorJSON, in.PolicyJSON, now, now)
+		) SELECT ?, 'local_archive', ?, ?, ?, ?, ?, 'local_extract', 'local_extract', 1, ?, ?, ?, ?, ?
+		WHERE NOT EXISTS (SELECT 1 FROM archive_ignores WHERE identity = ?)
+	`, id, in.Identity, in.SourceID, in.Name, in.Size, in.TargetDate, now, in.LocatorJSON, in.PolicyJSON, now, now, in.Identity)
 	if err != nil {
 		return false, err
 	}
@@ -599,8 +625,9 @@ func (s *Store) CreateCloudArchivePipeline(ctx context.Context, parentID, source
 			id, kind, identity, parent_id, source_id, name, size, target_date,
 			state, stage, auto_extract, next_run_at,
 			locator_json, policy_json, created_at, updated_at
-		) VALUES(?, 'cloud_archive', ?, ?, ?, ?, ?, ?, 'cloud_prepare', 'cloud_prepare', 1, ?, ?, ?, ?, ?)
-	`, id, identity, parentID, sourceID, name, size, targetDate, now, locatorJSON, policyJSON, now, now)
+		) SELECT ?, 'cloud_archive', ?, ?, ?, ?, ?, ?, 'cloud_prepare', 'cloud_prepare', 1, ?, ?, ?, ?, ?
+		WHERE NOT EXISTS (SELECT 1 FROM archive_ignores WHERE identity = ?)
+	`, id, identity, parentID, sourceID, name, size, targetDate, now, locatorJSON, policyJSON, now, now, identity)
 	if err != nil {
 		return "", false, err
 	}
