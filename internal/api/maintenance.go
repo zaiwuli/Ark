@@ -250,6 +250,62 @@ func (s *Server) handleCenterExec(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"job_id": jobID, "status": "running"})
 }
 
+func (s *Server) handleCenterExecCSV(w http.ResponseWriter, r *http.Request) {
+	var req pipeline.CenterExecCSVRequest
+	if err := decodeJSON(r, &req, 16*1024*1024); err != nil {
+		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		return
+	}
+	jobID, err := s.pipeline.StartCenterExecCSV(req)
+	if errors.Is(err, pipeline.ErrInvalidCSVRequest) {
+		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "root_cid and non-empty items are required")
+		return
+	}
+	if errors.Is(err, pipeline.ErrP115NotConfigured) {
+		writeError(w, http.StatusConflict, "P115_NOT_CONFIGURED", "115 cloud client is not configured")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error(), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"job_id":  jobID,
+		"status":  "running",
+		"dry_run": req.DryRun,
+	})
+}
+
+func (s *Server) handleCenterCSVUndoLog(w http.ResponseWriter, r *http.Request) {
+	log, err := s.pipeline.LastCSVUndoLog(r.Context())
+	if errors.Is(err, pipeline.ErrNoCSVUndoLog) {
+		writeError(w, http.StatusNotFound, "NO_CSV_UNDO_LOG", "no CSV execution undo log available")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, log)
+}
+
+func (s *Server) handleCenterRollbackCSV(w http.ResponseWriter, r *http.Request) {
+	jobID, err := s.pipeline.StartCenterRollbackCSV(r.Context())
+	if errors.Is(err, pipeline.ErrNoCSVUndoLog) {
+		writeError(w, http.StatusNotFound, "NO_CSV_UNDO_LOG", "no CSV execution undo log available")
+		return
+	}
+	if errors.Is(err, pipeline.ErrP115NotConfigured) {
+		writeError(w, http.StatusConflict, "P115_NOT_CONFIGURED", "115 cloud client is not configured")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error(), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"job_id": jobID, "status": "running"})
+}
+
 func (s *Server) handleCenterState(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, s.pipeline.CenterJobState())
 }

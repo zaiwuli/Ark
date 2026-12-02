@@ -113,6 +113,7 @@ type CenterJobState struct {
 	Result          *CenterExecResult `json:"result,omitempty"`
 	Snapshot        *SnapshotInfo     `json:"snapshot,omitempty"`
 	UndoRenameCount int               `json:"undo_rename_count"`
+	UndoCSVCount    int               `json:"undo_csv_count,omitempty"`
 	StartedAt       int64             `json:"started_at,omitempty"`
 	FinishedAt      int64             `json:"finished_at,omitempty"`
 }
@@ -122,6 +123,7 @@ type organizeCenter struct {
 	state       CenterJobState
 	cancel      context.CancelFunc
 	lastRenames []RenameUndoEntry
+	lastCSVUndo *CSVUndoLog
 	treeSnap    *OrganizeSnapshot
 }
 

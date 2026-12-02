@@ -549,3 +549,84 @@ func TestCenterSnapshotExportAPI(t *testing.T) {
 		t.Fatalf("expected 404 for unknown cid, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestCenterExecCSVAndRollbackAPI(t *testing.T) {
+	srv, st := newTestServer(t, false)
+	h := srv.Handler()
+
+	_, roToken, err := st.CreateToken(t.Context(), "RO", "", "readonly", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, adminToken, err := st.CreateToken(t.Context(), "Admin", "", "admin", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Readonly cannot trigger exec-csv (403).
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/organizer/center/exec-csv", bytes.NewBufferString(`{"root_cid":"r1","items":[]}`))
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for readonly exec-csv, got %d", rec.Code)
+	}
+
+	// Missing items -> 400.
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/organizer/center/exec-csv", bytes.NewBufferString(`{"root_cid":"r1","items":[]}`))
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty items, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Configure mock 115 and execute 1 file_move.
+	mock := p115.NewMockClient()
+	mock.Listings["r1"] = []p115.CloudFile{
+		{FID: "f1", CID: "r1", Name: "a.mkv", Size: 123},
+	}
+	srv.pipeline.SetPort(mock, pipeline.P115Settings{Enabled: true, Cookie: "UID=1", CloudRootCID: "c_root"})
+
+	body := `{"root_cid":"r1","dry_run":false,"items":[{"action_type":"file_move","src_path":"a.mkv","dst_path":"整理/b.mkv"}]}`
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/organizer/center/exec-csv", bytes.NewBufferString(body))
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 for exec-csv, got %d: %s", rec.Code, rec.Body.String())
+	}
+	for range 200 {
+		if srv.pipeline.CenterJobState().Status != "running" {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+
+	// Readonly can inspect undo log.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/exec-csv/undo-log", nil)
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"old_name":"a.mkv"`)) || !bytes.Contains(rec.Body.Bytes(), []byte(`"new_name":"b.mkv"`)) {
+		t.Fatalf("unexpected undo-log response: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Admin can trigger rollback.
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/organizer/center/exec-csv/rollback", nil)
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 for rollback, got %d: %s", rec.Code, rec.Body.String())
+	}
+	for range 200 {
+		if srv.pipeline.CenterJobState().Status != "running" {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if st := srv.pipeline.CenterJobState(); st.Status != "done" || st.Result == nil || st.Result.MovedCount != 1 || st.Result.RenamedCount != 1 {
+		t.Fatalf("unexpected rollback state: %+v", st)
+	}
+}
