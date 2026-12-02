@@ -111,7 +111,7 @@ func NewServiceWithOptions(st *store.Store, opt ServiceOptions) *Service {
 	}
 	svc := &Service{
 		store:            st,
-		gov:              p115.NewGovernor(600),
+		gov:              p115.NewGovernor(2400),
 		loc:              loc,
 		extractor:        extract.NewEngine(),
 		localWatcher:     localwatch.NewWatcher(st, opt.WorkDir, opt.StableWindow),

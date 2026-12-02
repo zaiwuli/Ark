@@ -142,7 +142,17 @@ func (m *MockClient) BatchMove(_ context.Context, sourceCID string, fids []strin
 		fidSet[fid] = true
 		m.Moved = append(m.Moved, fid+"->"+targetCID)
 	}
-	if list, ok := m.Listings[sourceCID]; ok {
+	if sourceCID == "" {
+		for k, list := range m.Listings {
+			filtered := list[:0]
+			for _, f := range list {
+				if !fidSet[f.FID] {
+					filtered = append(filtered, f)
+				}
+			}
+			m.Listings[k] = filtered
+		}
+	} else if list, ok := m.Listings[sourceCID]; ok {
 		filtered := list[:0]
 		for _, f := range list {
 			if !fidSet[f.FID] {

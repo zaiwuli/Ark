@@ -124,6 +124,7 @@ type organizeCenter struct {
 	cancel      context.CancelFunc
 	lastRenames []RenameUndoEntry
 	lastCSVUndo *CSVUndoLog
+	folderCache map[string]string
 	treeSnap    *OrganizeSnapshot
 }
 
@@ -1945,7 +1946,10 @@ func isCloudScanFatalErr(err error) bool {
 	var ae *p115.AdapterError
 	if errors.As(err, &ae) {
 		switch ae.Code {
-		case "CIRCUIT_OPEN", "AUTH_REQUIRED", "RATE_LIMITED", "BUDGET_EXCEEDED":
+		case "CIRCUIT_OPEN", "REMOTE_CIRCUIT_OPEN",
+			"AUTH_REQUIRED", "AUTH_OR_CHALLENGE_REQUIRED",
+			"RATE_LIMITED", "REMOTE_RATE_LIMIT",
+			"BUDGET_EXCEEDED", "REQUEST_BUDGET_EXCEEDED":
 			return true
 		}
 	}

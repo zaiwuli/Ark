@@ -535,8 +535,27 @@ func (s *Service) runCenterExecCSVJob(ctx context.Context, jobID string, req Cen
 		return resolved[i].idx < resolved[j].idx
 	})
 
-	// Phase 2: Ensure destination directories under root_cid with full path caching.
+	// Phase 2: Ensure destination directories under root_cid with cross-batch folder CID cache.
 	folderCache := make(map[string]string)
+	s.center.mu.Lock()
+	for k, v := range s.center.folderCache {
+		folderCache[k] = v
+	}
+	s.center.mu.Unlock()
+	defer func() {
+		if len(folderCache) == 0 {
+			return
+		}
+		s.center.mu.Lock()
+		if s.center.folderCache == nil || len(s.center.folderCache) > 4096 {
+			s.center.folderCache = make(map[string]string, len(folderCache))
+		}
+		for k, v := range folderCache {
+			s.center.folderCache[k] = v
+		}
+		s.center.mu.Unlock()
+	}()
+
 	ensurePath := func(dirParts []string) (string, error) {
 		curCID := req.RootCID
 		for _, seg := range dirParts {
@@ -555,12 +574,10 @@ func (s *Service) runCenterExecCSVJob(ctx context.Context, jobID string, req Cen
 		return curCID, nil
 	}
 
-	type moveBatchKey struct {
-		srcCID string
-		dstCID string
-	}
-	moveBatches := make(map[moveBatchKey][]*resolvedCSVOp)
-	moveBatchOrder := make([]moveBatchKey, 0)
+	// Group moves by dstCID only: 115 /files/move only needs target pid, so files from different
+	// source folders heading to the same destination merge into one 50-item batch call.
+	moveBatches := make(map[string][]*resolvedCSVOp)
+	moveBatchOrder := make([]string, 0)
 	renameOps := make([]*resolvedCSVOp, 0)
 	undoByFID := make(map[string]int)
 
@@ -625,27 +642,26 @@ func (s *Service) runCenterExecCSVJob(ctx context.Context, jobID string, req Cen
 			continue
 		}
 		if needMove {
-			mk := moveBatchKey{srcCID: op.origParent, dstCID: op.dstCID}
-			if _, exists := moveBatches[mk]; !exists {
-				moveBatchOrder = append(moveBatchOrder, mk)
+			if _, exists := moveBatches[op.dstCID]; !exists {
+				moveBatchOrder = append(moveBatchOrder, op.dstCID)
 			}
-			moveBatches[mk] = append(moveBatches[mk], op)
+			moveBatches[op.dstCID] = append(moveBatches[op.dstCID], op)
 		}
 		if needRename {
 			renameOps = append(renameOps, op)
 		}
 	}
 
-	// Phase 3: Execute merged batch moves per (origParent, dstCID) with throttling.
+	// Phase 3: Execute merged batch moves per dstCID with throttling.
 	movedOK := make(map[string]bool)
-	for bi, mk := range moveBatchOrder {
+	for bi, dstCID := range moveBatchOrder {
 		if ctx.Err() != nil {
 			return
 		}
 		if bi > 0 && !sleepThrottle(ctx, csvExecBatchDelay) {
 			return
 		}
-		grp := moveBatches[mk]
+		grp := moveBatches[dstCID]
 		fids := make([]string, 0, len(grp))
 		for _, op := range grp {
 			fids = append(fids, op.fid)
@@ -655,7 +671,7 @@ func (s *Service) runCenterExecCSVJob(ctx context.Context, jobID string, req Cen
 			dstLabel = "root(" + req.RootCID + ")"
 		}
 		s.center.setProgress(doneCount, len(req.Items), fmt.Sprintf("批量移动 %d 项 → %s…", len(fids), dstLabel))
-		if err := cloud.BatchMove(ctx, mk.srcCID, fids, mk.dstCID); err != nil {
+		if err := cloud.BatchMove(ctx, "", fids, dstCID); err != nil {
 			res.FailedCount += len(grp)
 			res.Errors = append(res.Errors, dstLabel+": "+err.Error())
 			s.center.addLog(fmt.Sprintf("115 批量移动 %d 项失败：%s", len(fids), err.Error()))
@@ -779,12 +795,8 @@ func (s *Service) runCenterRollbackCSVJob(ctx context.Context, jobID string, und
 		}
 	}
 
-	type moveKey struct {
-		curParent string
-		oldParent string
-	}
-	moveGroups := make(map[moveKey][]string)
-	moveOrder := make([]moveKey, 0)
+	moveGroups := make(map[string][]string)
+	moveOrder := make([]string, 0)
 	for i := len(undoLog.Entries) - 1; i >= 0; i-- {
 		e := undoLog.Entries[i]
 		if !e.Moved {
@@ -798,23 +810,22 @@ func (s *Service) runCenterRollbackCSVJob(ctx context.Context, jobID string, und
 		if e.OldParent == e.NewParent {
 			continue
 		}
-		mk := moveKey{curParent: e.NewParent, oldParent: e.OldParent}
-		if _, ok := moveGroups[mk]; !ok {
-			moveOrder = append(moveOrder, mk)
+		if _, ok := moveGroups[e.OldParent]; !ok {
+			moveOrder = append(moveOrder, e.OldParent)
 		}
-		moveGroups[mk] = append(moveGroups[mk], e.FID)
+		moveGroups[e.OldParent] = append(moveGroups[e.OldParent], e.FID)
 	}
 
-	for mi, mk := range moveOrder {
+	for mi, oldParent := range moveOrder {
 		if ctx.Err() != nil {
 			return
 		}
 		if (mi > 0 || len(renOrder) > 0) && !sleepThrottle(ctx, csvExecBatchDelay) {
 			return
 		}
-		fids := moveGroups[mk]
-		s.center.setProgress(done, len(undoLog.Entries), fmt.Sprintf("回滚移回 %d 项 → %s…", len(fids), mk.oldParent))
-		if err := cloud.BatchMove(ctx, mk.curParent, fids, mk.oldParent); err != nil {
+		fids := moveGroups[oldParent]
+		s.center.setProgress(done, len(undoLog.Entries), fmt.Sprintf("回滚移回 %d 项 → %s…", len(fids), oldParent))
+		if err := cloud.BatchMove(ctx, "", fids, oldParent); err != nil {
 			res.FailedCount += len(fids)
 			res.Errors = append(res.Errors, "rollback-move: "+err.Error())
 			s.center.addLog(fmt.Sprintf("回滚移回 %d 项失败：%s", len(fids), err.Error()))
@@ -823,7 +834,7 @@ func (s *Service) runCenterRollbackCSVJob(ctx context.Context, jobID string, und
 			}
 		} else {
 			res.MovedCount += len(fids)
-			s.center.addLog(fmt.Sprintf("已移回原目录 %s：%d 项", mk.oldParent, len(fids)))
+			s.center.addLog(fmt.Sprintf("已移回原目录 %s：%d 项", oldParent, len(fids)))
 		}
 		done += len(fids)
 	}

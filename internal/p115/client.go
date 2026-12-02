@@ -129,7 +129,7 @@ type Governor struct {
 
 func NewGovernor(hourlyLimit int) *Governor {
 	if hourlyLimit <= 0 {
-		hourlyLimit = 600
+		hourlyLimit = 2400
 	}
 	return &Governor{hourlyLimit: hourlyLimit}
 }
@@ -252,7 +252,7 @@ func NewClient(cookie string, gov *Governor) (*Client, error) {
 		return nil, errors.New("COOKIE_REQUIRED")
 	}
 	if gov == nil {
-		gov = NewGovernor(600)
+		gov = NewGovernor(2400)
 	}
 	return &Client{
 		cookie:    cookie,

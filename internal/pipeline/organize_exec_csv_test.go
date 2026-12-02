@@ -142,4 +142,11 @@ func TestCenterExecCSVDryRunExecQuarantineAndRollback(t *testing.T) {
 	if rbState.Result.MovedCount != 5 || rbState.Result.RenamedCount != 2 || rbState.Result.FailedCount != 0 {
 		t.Fatalf("expected rollback moved=5 renamed=2 failed=0, got %+v", rbState.Result)
 	}
+
+	// Verify fatal error recognition for Governor error codes.
+	for _, code := range []string{"REQUEST_BUDGET_EXCEEDED", "REMOTE_CIRCUIT_OPEN", "REMOTE_RATE_LIMIT", "AUTH_OR_CHALLENGE_REQUIRED"} {
+		if !isCloudScanFatalErr(&p115.AdapterError{Code: code}) {
+			t.Fatalf("expected %s to be treated as fatal", code)
+		}
+	}
 }
