@@ -559,3 +559,101 @@ func TestSmartBidirectionalFolderVideoRenameWithSequence(t *testing.T) {
 		t.Fatalf("expected meaningless folder rename to largest CJK video '高清城市风光实拍', got %+v", got)
 	}
 }
+
+func TestExportCenterSnapshotReadOnlyFullInventory(t *testing.T) {
+	tmp := t.TempDir()
+	localRoot := filepath.Join(tmp, "local_lib")
+	_ = os.MkdirAll(filepath.Join(localRoot, "sub"), 0o755)
+	_ = os.WriteFile(filepath.Join(localRoot, "sub", "note.mkv"), []byte("hello-world"), 0o644)
+
+	st, err := store.Open(filepath.Join(tmp, "ark.db"), filepath.Join(tmp, "secret.key"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	mock := p115.NewMockClient()
+	mock.Listings["cid_root"] = []p115.CloudFile{
+		{FID: "d_sub", CID: "cid_root", Name: "电影合集", IsDir: true},
+		{FID: "f_keep", CID: "cid_root", Name: "normal.mkv", Size: 123456, SHA1: "SHA1NORMAL", ModTime: 1790000100},
+	}
+	mock.Listings["d_sub"] = []p115.CloudFile{
+		{FID: "f_nested", CID: "d_sub", Name: "part1.mp4", Size: 654321, SHA1: "SHA1PART1", ModTime: 1790000200},
+	}
+
+	svc := NewServiceWithOptions(st, ServiceOptions{Timezone: "Asia/Shanghai", DataDir: tmp, WorkDir: tmp})
+	svc.SetPort(mock, P115Settings{Enabled: true, Cookie: "UID=1", CloudRootCID: "c_root"})
+
+	// Before any scan, export must return ErrSnapshotRequired.
+	if _, err := svc.ExportCenterSnapshot("", ""); err != ErrSnapshotRequired {
+		t.Fatalf("expected ErrSnapshotRequired before scan, got %v", err)
+	}
+
+	ctCloud, err := svc.UpsertOrganizeTarget(t.Context(), OrganizeTarget{Name: "云端库", Kind: "cloud", Target: "cid_root", Depth: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctLocal, err := svc.UpsertOrganizeTarget(t.Context(), OrganizeTarget{Name: "本地库", Kind: "local", Target: localRoot, Depth: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Scan with NO organize tools enabled -> plan.Items is empty, yet snapshot must still hold all files.
+	if _, err := svc.StartCenterScan(CenterScanRequest{
+		TargetKeys: []string{"custom:" + ctCloud.ID, "custom:" + ctLocal.ID},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range 200 {
+		if svc.CenterJobState().Status != "running" {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if state := svc.CenterJobState(); state.Status != "done" || state.Plan == nil || len(state.Plan.Items) != 0 {
+		t.Fatalf("expected done with 0 plan items, got %+v", state)
+	}
+
+	// Clear mock listings so any accidental 115 call would fail or alter state.
+	mock.Listings = nil
+
+	exp, err := svc.ExportCenterSnapshot("", "")
+	if err != nil {
+		t.Fatalf("ExportCenterSnapshot all: %v", err)
+	}
+	if exp.FileCount != 3 || len(exp.Files) != 3 {
+		t.Fatalf("expected 3 files in full snapshot export, got %+v", exp)
+	}
+
+	byRel := make(map[string]SnapshotExportFile, len(exp.Files))
+	for _, f := range exp.Files {
+		byRel[f.RelPath] = f
+	}
+	if got := byRel["normal.mkv"]; got.FID != "f_keep" || got.CID != "cid_root" || got.SHA1 != "SHA1NORMAL" || got.Size != 123456 {
+		t.Fatalf("unexpected root cloud file: %+v", got)
+	}
+	if got := byRel["电影合集/part1.mp4"]; got.FID != "f_nested" || got.CID != "d_sub" || got.SHA1 != "SHA1PART1" || got.Size != 654321 {
+		t.Fatalf("unexpected nested cloud file: %+v", got)
+	}
+	if got := byRel["sub/note.mkv"]; got.Scope != "local" || got.Size != 11 {
+		t.Fatalf("unexpected local file: %+v", got)
+	}
+
+	// Filter by cid returns only that cloud target.
+	byCID, err := svc.ExportCenterSnapshot("", "cid_root")
+	if err != nil || byCID.FileCount != 2 {
+		t.Fatalf("expected 2 files for cid_root, got exp=%+v err=%v", byCID, err)
+	}
+	// Filter by target_key returns only that target.
+	byKey, err := svc.ExportCenterSnapshot("custom:"+ctLocal.ID, "")
+	if err != nil || byKey.FileCount != 1 {
+		t.Fatalf("expected 1 file for local target_key, got exp=%+v err=%v", byKey, err)
+	}
+	// Unknown filter returns ErrSnapshotTargetNotFound.
+	if _, err := svc.ExportCenterSnapshot("custom:missing", ""); err != ErrSnapshotTargetNotFound {
+		t.Fatalf("expected ErrSnapshotTargetNotFound, got %v", err)
+	}
+	if len(mock.Moved) != 0 || len(mock.Deleted) != 0 || len(mock.Renamed) != 0 {
+		t.Fatalf("export must be strictly read-only: moved=%v deleted=%v renamed=%v", mock.Moved, mock.Deleted, mock.Renamed)
+	}
+}

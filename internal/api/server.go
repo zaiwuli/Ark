@@ -134,6 +134,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/v1/organizer/center/preview", s.requireRole("admin", s.handleCenterPreview))
 	s.mux.HandleFunc("POST /api/v1/organizer/center/exec", s.requireRole("admin", s.handleCenterExec))
 	s.mux.HandleFunc("GET /api/v1/organizer/center/state", s.requireRole("readonly", s.handleCenterState))
+	s.mux.HandleFunc("GET /api/v1/organizer/center/snapshot/export", s.requireRole("readonly", s.handleCenterSnapshotExport))
 	s.mux.HandleFunc("POST /api/v1/organizer/center/cancel", s.requireRole("admin", s.handleCenterCancel))
 	s.mux.HandleFunc("POST /api/v1/organizer/center/undo-rename", s.requireRole("admin", s.handleCenterUndoRename))
 	s.mux.HandleFunc("GET /api/v1/organizer/workbench", s.requireRole("admin", s.handleGetWorkbenchConfig))

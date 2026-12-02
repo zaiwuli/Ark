@@ -2,12 +2,14 @@ package api
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/zaiwuli/Ark/internal/config"
 	"github.com/zaiwuli/Ark/internal/metrics"
 	"github.com/zaiwuli/Ark/internal/notify"
+	"github.com/zaiwuli/Ark/internal/p115"
 	"github.com/zaiwuli/Ark/internal/pipeline"
 	"github.com/zaiwuli/Ark/internal/store"
 )
@@ -430,5 +433,119 @@ func TestMaintenanceClearAndCacheReclaim(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/maintenance/vacuum", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("vacuum expected 200, got %d", rec.Code)
+	}
+}
+
+func TestCenterSnapshotExportAPI(t *testing.T) {
+	srv, st := newTestServer(t, false)
+	h := srv.Handler()
+
+	_, roToken, err := st.CreateToken(t.Context(), "RO", "", "readonly", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Unauthenticated request rejected.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/snapshot/export", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 without token, got %d", rec.Code)
+	}
+
+	// Invalid format rejected.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/snapshot/export?format=xml", nil)
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid format, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Without cached snapshot -> 409 SNAPSHOT_REQUIRED.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/snapshot/export?format=csv", nil)
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusConflict || !bytes.Contains(rec.Body.Bytes(), []byte("SNAPSHOT_REQUIRED")) {
+		t.Fatalf("expected 409 SNAPSHOT_REQUIRED, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Populate cached snapshot via mock 115 scan.
+	mock := p115.NewMockClient()
+	mock.Listings["exp_cid"] = []p115.CloudFile{
+		{FID: "d1", CID: "exp_cid", Name: "剧集", IsDir: true},
+		{FID: "f1", CID: "exp_cid", Name: "cover,1.jpg", Size: 4096, SHA1: "AAA111"},
+	}
+	mock.Listings["d1"] = []p115.CloudFile{
+		{FID: "f2", CID: "d1", Name: "ep01.mkv", Size: 987654321, SHA1: "BBB222"},
+	}
+	srv.pipeline.SetPort(mock, pipeline.P115Settings{Enabled: true, Cookie: "UID=1", CloudRootCID: "c_root"})
+	ct, err := srv.pipeline.UpsertOrganizeTarget(t.Context(), pipeline.OrganizeTarget{
+		Name: "导出目标", Kind: "cloud", Target: "exp_cid", Depth: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.pipeline.StartCenterScan(pipeline.CenterScanRequest{
+		TargetKeys: []string{"custom:" + ct.ID},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range 200 {
+		if srv.pipeline.CenterJobState().Status != "running" {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+
+	// CSV download with UTF-8 BOM.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/snapshot/export?format=csv&cid=exp_cid", nil)
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("csv export expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/csv") {
+		t.Fatalf("unexpected content-type: %s", rec.Header().Get("Content-Type"))
+	}
+	if !strings.Contains(rec.Header().Get("Content-Disposition"), "attachment;") {
+		t.Fatalf("expected attachment disposition, got %s", rec.Header().Get("Content-Disposition"))
+	}
+	raw := rec.Body.Bytes()
+	if !bytes.HasPrefix(raw, []byte{0xEF, 0xBB, 0xBF}) {
+		t.Fatalf("expected UTF-8 BOM prefix")
+	}
+	rows, err := csv.NewReader(bytes.NewReader(raw[3:])).ReadAll()
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("expected 1 header + 2 rows, got len=%d err=%v rows=%v", len(rows), err, rows)
+	}
+	if rows[0][3] != "rel_path" || rows[0][5] != "size_bytes" || rows[0][6] != "sha1" || rows[0][7] != "fid" || rows[0][8] != "cid" {
+		t.Fatalf("unexpected csv header: %v", rows[0])
+	}
+
+	// JSON download.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/snapshot/export?format=json&target_key=custom:"+ct.ID, nil)
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("json export expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var exp pipeline.SnapshotExport
+	if err := json.Unmarshal(rec.Body.Bytes(), &exp); err != nil {
+		t.Fatalf("decode json export: %v", err)
+	}
+	if exp.FileCount != 2 || len(exp.Files) != 2 {
+		t.Fatalf("expected 2 files in json export, got %+v", exp)
+	}
+
+	// Non-existent target filter -> 404.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/organizer/center/snapshot/export?cid=does_not_exist", nil)
+	req.Header.Set("Authorization", "Bearer "+roToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown cid, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

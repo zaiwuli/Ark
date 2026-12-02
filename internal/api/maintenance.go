@@ -1,8 +1,14 @@
 package api
 
 import (
+	"encoding/csv"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/zaiwuli/Ark/internal/pipeline"
 	"github.com/zaiwuli/Ark/internal/store"
@@ -246,6 +252,66 @@ func (s *Server) handleCenterExec(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCenterState(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, s.pipeline.CenterJobState())
+}
+
+func (s *Server) handleCenterSnapshotExport(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	format := strings.ToLower(strings.TrimSpace(q.Get("format")))
+	if format == "" {
+		format = "csv"
+	}
+	if format != "csv" && format != "json" {
+		writeError(w, http.StatusBadRequest, "VALIDATION_ERROR", "format must be csv or json")
+		return
+	}
+
+	exp, err := s.pipeline.ExportCenterSnapshot(q.Get("target_key"), q.Get("cid"))
+	if errors.Is(err, pipeline.ErrSnapshotRequired) {
+		writeError(w, http.StatusConflict, "SNAPSHOT_REQUIRED", "no active cached snapshot; run organizer center scan first")
+		return
+	}
+	if errors.Is(err, pipeline.ErrSnapshotTargetNotFound) {
+		writeError(w, http.StatusNotFound, "SNAPSHOT_TARGET_NOT_FOUND", "requested target_key or cid not found in cached snapshot")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		return
+	}
+
+	ts := time.Unix(exp.CreatedAt, 0).Format("20060102-150405")
+	filename := fmt.Sprintf("ark-snapshot-%s.%s", ts, format)
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Cache-Control", "no-store")
+
+	if format == "json" {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		enc := json.NewEncoder(w)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(exp)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF}) // UTF-8 BOM for Excel compatibility
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"target_key", "target_name", "scope", "rel_path", "name", "size_bytes", "sha1", "fid", "cid"})
+	for _, f := range exp.Files {
+		_ = cw.Write([]string{
+			f.TargetKey,
+			f.TargetName,
+			f.Scope,
+			f.RelPath,
+			f.Name,
+			strconv.FormatInt(f.Size, 10),
+			f.SHA1,
+			f.FID,
+			f.CID,
+		})
+	}
+	cw.Flush()
 }
 
 func (s *Server) handleCenterCancel(w http.ResponseWriter, _ *http.Request) {

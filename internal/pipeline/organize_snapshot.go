@@ -1278,3 +1278,136 @@ func syncSnapshotAfterExec(snap *OrganizeSnapshot, completed []OrganizeItem) {
 		ts.Dirs = remDirs
 	}
 }
+
+var (
+	ErrSnapshotRequired       = errors.New("SNAPSHOT_REQUIRED")
+	ErrSnapshotTargetNotFound = errors.New("SNAPSHOT_TARGET_NOT_FOUND")
+)
+
+type SnapshotExportFile struct {
+	TargetKey  string `json:"target_key"`
+	TargetName string `json:"target_name"`
+	Scope      string `json:"scope"`
+	RelPath    string `json:"rel_path"`
+	Name       string `json:"name"`
+	Size       int64  `json:"size"`
+	SHA1       string `json:"sha1"`
+	FID        string `json:"fid"`
+	CID        string `json:"cid"`
+	ModTime    int64  `json:"mod_time,omitempty"`
+}
+
+type SnapshotExport struct {
+	CreatedAt   int64                `json:"created_at"`
+	ExpiresAt   int64                `json:"expires_at"`
+	TargetKeys  []string             `json:"target_keys"`
+	TargetNames []string             `json:"target_names"`
+	FileCount   int                  `json:"file_count"`
+	Files       []SnapshotExportFile `json:"files"`
+}
+
+// ExportCenterSnapshot reads the cached in-memory organize snapshot without triggering any scan or mutation.
+func (s *Service) ExportCenterSnapshot(targetKey, cid string) (*SnapshotExport, error) {
+	if s.center == nil {
+		return nil, ErrSnapshotRequired
+	}
+	targetKey = strings.TrimSpace(targetKey)
+	cid = strings.TrimSpace(cid)
+
+	s.center.mu.Lock()
+	defer s.center.mu.Unlock()
+
+	snap := s.center.treeSnap
+	if snap == nil || time.Now().Unix() > snap.ExpiresAt {
+		return nil, ErrSnapshotRequired
+	}
+
+	out := &SnapshotExport{
+		CreatedAt:   snap.CreatedAt,
+		ExpiresAt:   snap.ExpiresAt,
+		TargetKeys:  make([]string, 0, len(snap.Targets)),
+		TargetNames: make([]string, 0, len(snap.Targets)),
+		Files:       make([]SnapshotExportFile, 0),
+	}
+
+	matchedTargets := 0
+	for i := range snap.Targets {
+		ts := &snap.Targets[i]
+		if targetKey != "" && ts.Target.Key != targetKey {
+			continue
+		}
+		if cid != "" && ts.Target.CID != cid {
+			continue
+		}
+		matchedTargets++
+		out.TargetKeys = append(out.TargetKeys, ts.Target.Key)
+		out.TargetNames = append(out.TargetNames, ts.Target.Name)
+
+		var dirByFID map[string]SnapshotDir
+		if ts.Target.Kind == "cloud" && len(ts.Dirs) > 0 {
+			dirByFID = make(map[string]SnapshotDir, len(ts.Dirs))
+			for _, d := range ts.Dirs {
+				if d.FID != "" {
+					dirByFID[d.FID] = d
+				}
+			}
+		}
+
+		for _, f := range ts.Files {
+			relPath := f.Name
+			fileCID := f.ParentCID
+			if ts.Target.Kind == "cloud" {
+				if fileCID == "" {
+					fileCID = ts.Target.CID
+				}
+				relPath = buildCloudRelPath(ts.Target.CID, f.ParentCID, f.Name, dirByFID)
+			} else if ts.Target.Path != "" && f.Path != "" {
+				if rel, err := filepath.Rel(ts.Target.Path, f.Path); err == nil && rel != "" && rel != "." && !strings.HasPrefix(rel, "..") {
+					relPath = filepath.ToSlash(rel)
+				}
+			}
+			out.Files = append(out.Files, SnapshotExportFile{
+				TargetKey:  ts.Target.Key,
+				TargetName: ts.Target.Name,
+				Scope:      ts.Target.Kind,
+				RelPath:    relPath,
+				Name:       f.Name,
+				Size:       f.Size,
+				SHA1:       f.SHA1,
+				FID:        f.FID,
+				CID:        fileCID,
+				ModTime:    f.ModTime,
+			})
+		}
+	}
+
+	if (targetKey != "" || cid != "") && matchedTargets == 0 {
+		return nil, ErrSnapshotTargetNotFound
+	}
+	out.FileCount = len(out.Files)
+	return out, nil
+}
+
+func buildCloudRelPath(rootCID, parentCID, name string, dirByFID map[string]SnapshotDir) string {
+	if parentCID == "" || parentCID == rootCID || len(dirByFID) == 0 {
+		return name
+	}
+	parts := []string{name}
+	seen := make(map[string]bool, 8)
+	cur := parentCID
+	for cur != "" && cur != rootCID && !seen[cur] && len(parts) < 64 {
+		seen[cur] = true
+		d, ok := dirByFID[cur]
+		if !ok {
+			break
+		}
+		if d.Name != "" {
+			parts = append(parts, d.Name)
+		}
+		cur = d.ParentCID
+	}
+	for l, r := 0, len(parts)-1; l < r; l, r = l+1, r-1 {
+		parts[l], parts[r] = parts[r], parts[l]
+	}
+	return strings.Join(parts, "/")
+}
