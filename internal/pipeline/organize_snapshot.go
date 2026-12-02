@@ -184,7 +184,7 @@ func (s *Service) captureCloudTargetSnapshot(
 	recMaxSizeByParent := make(map[string]int64)
 	recComplete := false
 	if t.Depth >= 2 && t.CID != "" && t.CID != "0" && t.CID != p115Cfg.CloudRootCID {
-		const maxRecPages = 15
+		const maxRecPages = 100 // ~115k files; flat paging is cheap compared with per-dir listing
 		offset := 0
 		recOK := true
 		for pageIdx := 0; pageIdx < maxRecPages; pageIdx++ {
@@ -397,7 +397,7 @@ func (s *Service) captureLocalTargetSnapshot(ctx context.Context, t resolvedCent
 	maxSubDepth := t.Depth - 1
 	queue := []dirNode{{path: t.Path, depth: 0}}
 	visited := make(map[string]bool)
-	const maxDirs = 200
+	const maxDirs = 5000 // local disk has no rate limit; only guards against runaway trees
 
 	dirIdxByPath := make(map[string]int)
 	upsertDir := func(sd SnapshotDir) {

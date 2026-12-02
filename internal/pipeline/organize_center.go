@@ -25,12 +25,16 @@ type OrganizeTarget struct {
 	Name   string `json:"name"`
 	Kind   string `json:"kind"`   // cloud | local
 	Target string `json:"target"` // 115 CID or local path
-	Depth  int    `json:"depth"`  // 1..5, default 1
+	Depth  int    `json:"depth"`  // 1..MaxOrganizeDepth, default 1
 }
+
+// MaxOrganizeDepth caps organize-center scan depth only; the background cloud monitor keeps its own 1..5 cap.
+const MaxOrganizeDepth = 10
 
 type CenterScanRequest struct {
 	TargetKeys        []string `json:"target_keys"` // sys:cloud:offline, src:<id>, custom:<id>, ...
 	ForceRefresh      bool     `json:"force_refresh"`
+	Depth             int      `json:"depth,omitempty"` // optional one-shot override for all targets (1..MaxOrganizeDepth), not persisted
 	EnableDateArchive bool     `json:"enable_date_archive"`
 	EnableDuplicate   bool     `json:"enable_duplicate"`
 	EnableJunk        bool     `json:"enable_junk"`
@@ -199,8 +203,8 @@ func (s *Service) UpsertOrganizeTarget(ctx context.Context, t OrganizeTarget) (O
 	if t.Depth < 1 {
 		t.Depth = 1
 	}
-	if t.Depth > 5 {
-		t.Depth = 5
+	if t.Depth > MaxOrganizeDepth {
+		t.Depth = MaxOrganizeDepth
 	}
 	list, err := s.ListOrganizeTargets(ctx)
 	if err != nil {
@@ -455,6 +459,15 @@ func (s *Service) runCenterScanJob(ctx context.Context, jobID string, req Center
 	}()
 
 	targets := s.resolveCenterTargets(ctx, req.TargetKeys)
+	if req.Depth > 0 {
+		d := min(req.Depth, MaxOrganizeDepth)
+		for i := range targets {
+			targets[i].Depth = d
+		}
+		// The cached snapshot may have been captured at a different depth.
+		req.ForceRefresh = true
+		s.center.addLog(fmt.Sprintf("本次扫描临时指定深度 %d 层（不修改已保存目标）", d))
+	}
 	if len(targets) == 0 {
 		s.center.mu.Lock()
 		s.center.state.Status = "done"

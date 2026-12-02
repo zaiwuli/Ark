@@ -1223,7 +1223,7 @@ async function loadOrganizeCenter() {
               <td><strong>${esc(c.name)}</strong></td>
               <td><span class="badge ${c.kind === 'cloud' ? 'badge-ok' : 'badge-info'}">${c.kind === 'cloud' ? '115 云' : '本地'}</span></td>
               <td><code>${esc(c.target)}</code></td>
-              <td><select style="width:auto;padding:2px 6px;" onchange="updateOrganizeTargetDepth('${esc(c.id)}', Number(this.value))">${[1,2,3,4,5].map((n) => `<option value="${n}" ${(c.depth || 1) === n ? 'selected' : ''}>${n} 层</option>`).join('')}</select></td>
+              <td><select style="width:auto;padding:2px 6px;" onchange="updateOrganizeTargetDepth('${esc(c.id)}', Number(this.value))">${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}" ${(c.depth || 1) === n ? 'selected' : ''}>${n} 层</option>`).join('')}</select></td>
               <td style="text-align:right;white-space:nowrap;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="editOrganizeTarget('${esc(c.id)}')">编辑</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteOrganizeTarget('${esc(c.id)}')">删除</button>
