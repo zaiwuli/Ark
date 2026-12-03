@@ -1260,7 +1260,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   const archiverLink = document.getElementById('nav-archiver-link');
   if (archiverLink) {
-    archiverLink.href = `${window.location.protocol}//${window.location.hostname}:6657`;
+    archiverLink.href = `${window.location.protocol}//${window.location.hostname}:5657`;
   }
   const fi = document.getElementById('imp-file');
   fi.addEventListener('change', () => setSelectedFile(fi.files[0]));

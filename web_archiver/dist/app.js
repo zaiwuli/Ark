@@ -61,12 +61,12 @@
     CROSS_ORIGIN_FORBIDDEN: '跨站写请求被拦截',
     NOT_FOUND: '目标记录不存在或已被删除',
     JOB_BUSY: '旁路已有运行中的任务，请等待其完成或中止后再试',
-    ARK_ORGANIZE_BUSY: 'Ark 主程序 (6656) 整理中心正忙，请稍后重试',
+    ARK_ORGANIZE_BUSY: 'Ark 主程序 (5656) 整理中心正忙，请稍后重试',
     ARK_P115_CIRCUIT_OPEN: 'Ark 115 客户端已触发风控熔断或未配置 Cookie',
     DRY_RUN_REQUIRED: '当前方案版本尚未通过 0 致命错误预演，请先执行预演',
     ITEM_ARK_LOCKED: '该条目正被 Ark 活跃流水线锁定保护，禁止修改或执行',
     TRASH_CONFIRM_REQUIRED: '包含直删 115 回收站条目，必须勾选二次确认',
-    ARK_UNREACHABLE: '无法连通 Ark 主程序 (6656)，请检查容器状态',
+    ARK_UNREACHABLE: '无法连通 Ark 主程序 (5656)，请检查容器状态',
     INVALID_AI_JSON: '无法解析合法的 AI JSON，或缺少 item_suggestions / rule_changes',
   };
   const TAB_TITLES = {
@@ -472,7 +472,7 @@
     $('brand-ver').textContent = `${s.app || 'Ark Archiver'} · ${s.version || '1.4.0'}`;
     const arkLink = $('nav-ark-link');
     if (arkLink) {
-      let port = '6656';
+      let port = '5656';
       if (s.ark_base_url) {
         try {
           const parsed = new URL(s.ark_base_url);
@@ -505,9 +505,9 @@
 
     const alertBox = $('system-alert');
     const warnings = [];
-    if (!s.ark_reachable) warnings.push(`无法连通 Ark 主程序 (${s.ark_base_url || '6656'})，扫描与执行功能暂不可用。`);
+    if (!s.ark_reachable) warnings.push(`无法连通 Ark 主程序 (${s.ark_base_url || '5656'})，扫描与执行功能暂不可用。`);
     if (s.ark_circuit_open) warnings.push('Ark 115 客户端当前处于风控熔断状态，已自动阻断新任务提交。');
-    if (s.ark_center_status === 'running') warnings.push('Ark 主程序 (6656) 整理中心正在运行任务，旁路互斥锁已激活。');
+    if (s.ark_center_status === 'running') warnings.push('Ark 主程序 (5656) 整理中心正在运行任务，旁路互斥锁已激活。');
 
     if (warnings.length > 0) {
       alertBox.textContent = warnings.join(' ');

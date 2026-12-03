@@ -50,7 +50,7 @@ ENV TZ=Asia/Shanghai \
     GOMEMLIMIT=48MiB \
     GOGC=50
 
-EXPOSE 6656 6657
+EXPOSE 5656 5657
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["/usr/local/bin/ark", "--healthcheck"]

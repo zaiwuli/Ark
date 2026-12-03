@@ -28,8 +28,8 @@ func LoadConfig() Config {
 	dataDir := envStr("ARCHIVER_DATA_DIR", envStr("ARK_DATA_DIR", "/config"))
 	arkBaseURL := strings.TrimRight(envStr("ARCHIVER_ARK_BASE_URL", ""), "/")
 	if arkBaseURL == "" {
-		arkListen := envStr("ARK_LISTEN_ADDR", ":6656")
-		port := extractPort(arkListen, "6656")
+		arkListen := envStr("ARK_LISTEN_ADDR", ":5656")
+		port := extractPort(arkListen, "5656")
 		arkBaseURL = "http://127.0.0.1:" + port
 	}
 
@@ -40,7 +40,7 @@ func LoadConfig() Config {
 	}
 
 	return Config{
-		ListenAddr:   envStr("ARCHIVER_LISTEN_ADDR", ":6657"),
+		ListenAddr:   envStr("ARCHIVER_LISTEN_ADDR", ":5657"),
 		ArkBaseURL:   arkBaseURL,
 		ArkToken:     strings.TrimSpace(os.Getenv("ARCHIVER_ARK_TOKEN")),
 		AccessToken:  accessToken,
@@ -123,6 +123,6 @@ func envBool(key string, fallback bool) bool {
 }
 
 func (c Config) HealthcheckURL() string {
-	port := extractPort(c.ListenAddr, "6657")
+	port := extractPort(c.ListenAddr, "5657")
 	return fmt.Sprintf("http://127.0.0.1:%s/health/live", port)
 }
