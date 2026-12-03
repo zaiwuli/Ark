@@ -194,7 +194,7 @@ func TestReadArkDBCookieAndHTTPGuardrailsAC12ToAC14(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch r.URL.Path {
-		case "/api/v1/status":
+		case "/api/status":
 			_ = json.NewEncoder(w).Encode(map[string]any{"scheduler_paused": false})
 		case "/api/v1/organizer/center/state":
 			_ = json.NewEncoder(w).Encode(map[string]any{"status": "done"})

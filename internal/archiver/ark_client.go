@@ -170,7 +170,7 @@ func (c *ArkClient) doJSON(ctx context.Context, method, path string, reqBody any
 
 func (c *ArkClient) GetStatus(ctx context.Context) (ArkStatus, error) {
 	var out ArkStatus
-	_, err := c.doJSON(ctx, http.MethodGet, "/api/v1/status", nil, &out)
+	_, err := c.doJSON(ctx, http.MethodGet, "/api/status", nil, &out)
 	return out, err
 }
 
