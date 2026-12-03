@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>方舟 · 新整理与归档中心</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta id="meta-theme-color" name="theme-color" content="#0F172A" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Desktop Left Sidebar -->
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <img class="brand-logo" src="/favicon.svg" alt="方舟归档中心图标" width="36" height="36" />
+        <div class="brand-meta">
+          <div class="brand-title">整理与归档中心</div>
+          <div id="brand-ver" class="brand-sub">Ark Archiver</div>
+        </div>
+      </div>
+
+      <nav class="nav-group" aria-label="页面切换">
+        <button type="button" class="nav-item active" data-tab="review" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>人工确认工作台</span>
+          <span id="nav-review-badge" class="nav-badge hidden">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="overview">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>方案总览与执行</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="runs">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span>执行历史与审计</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="schedules">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/></svg>
+          <span>定时归档</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="rules">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>规则词库</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-panel" aria-live="polite">
+          <div class="status-panel-row">
+            <span class="status-label">Ark 主程序</span>
+            <span id="sb-ark-status" class="status-dot-text neutral">检测中</span>
+          </div>
+          <div class="status-panel-row">
+            <span class="status-label">115 状态</span>
+            <span id="sb-p115-status" class="status-dot-text neutral">--</span>
+          </div>
+          <div class="status-panel-row">
+            <span class="status-label">Ark 巡检</span>
+            <span id="sb-sched-status" class="status-dot-text neutral">--</span>
+          </div>
+          <div class="status-panel-row">
+            <span class="status-label">整理中心</span>
+            <span id="sb-center-status" class="status-dot-text neutral">--</span>
+          </div>
+        </div>
+        <a id="nav-ark-link" class="btn btn-secondary btn-sm full-width" href="http://127.0.0.1:6656" target="_blank" rel="noopener">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          <span>返回方舟</span>
+        </a>
+        <button type="button" id="btn-sidebar-auth" class="btn btn-ghost btn-sm full-width hidden">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>访问令牌</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img class="mobile-brand-logo" src="/favicon.svg" alt="方舟" width="28" height="28" />
+          <div>
+            <h1 id="page-title" class="page-title">人工确认工作台</h1>
+            <div class="mobile-status-strip">
+              <span id="mob-ark-pill" class="mini-pill neutral">Ark 检测中</span>
+              <span id="mob-p115-pill" class="mini-pill neutral">115 --</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="plan-switcher">
+            <label for="plan-select" class="sr-only">当前整理方案</label>
+            <select id="plan-select" class="select select-plan" aria-label="选择整理方案">
+              <option value="">暂无方案，请先扫描</option>
+            </select>
+            <button type="button" id="btn-recompute-plan" class="btn btn-secondary btn-sm" title="基于本地快照 0 请求重算" disabled>
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              <span class="hide-sm">重算</span>
+            </button>
+            <button type="button" id="btn-delete-plan" class="btn btn-ghost btn-sm btn-icon-only" title="删除当前方案" aria-label="删除当前方案" disabled>
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </button>
+          </div>
+          <button type="button" id="btn-open-scan" class="btn btn-primary btn-sm">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>新建扫描</span>
+          </button>
+          <button type="button" id="btn-theme-toggle" class="btn btn-ghost btn-sm" title="切换日间/夜间模式" aria-label="切换日间或夜间主题">
+            <svg id="icon-theme-sun" class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <svg id="icon-theme-moon" class="icon-sm hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span id="theme-toggle-label" class="hide-sm">浅色</span>
+          </button>
+          <button type="button" id="btn-topbar-auth" class="btn btn-ghost btn-sm btn-icon-only hidden" title="访问令牌设置" aria-label="访问令牌设置">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Active Run Live Banner -->
+      <section id="active-run-banner" class="run-banner hidden" aria-live="polite">
+        <div class="run-banner-top">
+          <div class="run-banner-info">
+            <span id="run-banner-mode" class="badge badge-info">执行中</span>
+            <strong id="run-banner-stage">处理中...</strong>
+            <span id="run-banner-meta" class="text-muted"></span>
+          </div>
+          <div class="run-banner-actions">
+            <button type="button" id="btn-banner-logs" class="btn btn-ghost btn-xs">日志</button>
+            <button type="button" id="btn-banner-cancel" class="btn btn-danger btn-xs">中止</button>
+          </div>
+        </div>
+        <div class="phase-steps" id="run-banner-phases">
+          <span class="phase-chip" data-phase="0">P0 回收站</span>
+          <span class="phase-chip" data-phase="1">P1 隔离</span>
+          <span class="phase-chip" data-phase="2">P2 整夹</span>
+          <span class="phase-chip" data-phase="3">P3 单文件</span>
+          <span class="phase-chip" data-phase="4">P4 清壳</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-track">
+            <div id="run-banner-progress" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="run-banner-pct" class="progress-text">0%</span>
+        </div>
+      </section>
+
+      <!-- System Alert Strip -->
+      <div id="system-alert" class="alert-banner hidden" role="alert"></div>
+
+      <main class="content">
+        <!-- VIEW 1: Review Workbench (Dynamic Reason Tabs + Prompt/JSON Loop) -->
+        <section id="view-review" class="view active" aria-label="人工确认工作台">
+          <div class="card compact-card">
+            <div class="review-tabs-row">
+              <div class="reason-tabs" id="review-reason-tabs" role="tablist" aria-label="按待确认原因筛选">
+                <button type="button" class="reason-tab active" data-reason="" role="tab" aria-selected="true">
+                  <span>全部待确认</span><span class="tab-count" id="rc-all">0</span>
+                </button>
+              </div>
+              <div class="header-actions">
+                <button type="button" id="btn-review-goto-ai" class="btn btn-info-outline btn-xs">
+                  <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                  <span>AI 提示词 / 导入</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="toolbar-row">
+              <div class="search-box">
+                <svg class="icon-sm search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="review-q" type="search" class="input" placeholder="搜索路径或原因..." aria-label="搜索待确认条目" />
+              </div>
+              <select id="review-decision-filter" class="select" aria-label="决策状态">
+                <option value="">全部状态</option>
+                <option value="pending_review" selected>待人工确认</option>
+                <option value="approved">已确认</option>
+                <option value="skipped">已跳过</option>
+                <option value="auto_ready">自动就绪</option>
+                <option value="executed">已执行</option>
+                <option value="failed">执行失败</option>
+              </select>
+              <select id="review-locked-filter" class="select" aria-label="锁定状态">
+                <option value="">锁定：全部</option>
+                <option value="false">仅可操作</option>
+                <option value="true">仅已锁定</option>
+              </select>
+              <select id="review-page-size" class="select select-compact" aria-label="每页条数">
+                <option value="50" selected>50 / 页</option>
+                <option value="100">100 / 页</option>
+                <option value="200">200 / 页</option>
+              </select>
+              <button type="button" id="btn-review-refresh" class="btn btn-secondary btn-sm">刷新</button>
+            </div>
+          </div>
+
+          <!-- Batch Action Bar -->
+          <div id="review-batch-bar" class="batch-bar hidden" aria-label="批量操作栏">
+            <div class="batch-bar-left">
+              <label class="checkbox-label">
+                <input type="checkbox" id="review-select-all" />
+                <span>已选 <strong id="review-selected-count">0</strong> 项</span>
+              </label>
+              <button type="button" id="btn-review-clear-sel" class="btn btn-ghost btn-xs">清空</button>
+            </div>
+            <div class="batch-bar-controls">
+              <select id="batch-category" class="select select-sm" aria-label="批量目标分类">
+                <option value="">不改分类</option>
+              </select>
+              <input id="batch-year-month" type="text" class="input input-sm input-ym" placeholder="YYYY-MM" aria-label="批量年月" />
+              <input id="batch-author" type="text" class="input input-sm input-author" placeholder="子目录" aria-label="批量子目录" />
+              <button type="button" class="btn btn-primary btn-xs" data-batch-decision="approve">批量确认</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-batch-decision="move_delete">待删除</button>
+              <button type="button" class="btn btn-danger btn-xs" data-batch-decision="trash">直删回收站</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-batch-decision="skip">跳过</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-batch-decision="reset">重置</button>
+            </div>
+          </div>
+
+          <div class="list-header-bar">
+            <label class="checkbox-label">
+              <input type="checkbox" id="review-check-page" />
+              <span>全选本页</span>
+            </label>
+            <span id="review-total-hint" class="text-muted text-sm">共 0 条</span>
+          </div>
+
+          <div id="review-list" class="item-list"></div>
+          <div id="review-pagination" class="pagination"></div>
+        </section>
+
+        <!-- VIEW 2: Plan Overview & Safe Execution (V1.6 Segmented Layout) -->
+        <section id="view-overview" class="view" aria-label="方案总览与安全执行">
+          <!-- Compact Top Execution Bar -->
+          <div class="card compact-card overview-exec-bar">
+            <div class="overview-exec-top">
+              <div class="exec-plan-info">
+                <strong id="ov-plan-title" class="hero-plan-name">未选择方案</strong>
+                <span id="ov-plan-meta" class="text-muted text-xs"></span>
+                <span id="ov-index-pill" class="badge badge-neutral hidden">索引 0</span>
+                <button type="button" id="btn-ov-sync-index" class="btn btn-ghost btn-xs hidden">同步索引</button>
+              </div>
+              <div class="exec-bar-right">
+                <span id="dry-run-badge" class="badge badge-neutral">未预演</span>
+                <button type="button" id="btn-exec-dryrun" class="btn btn-secondary btn-sm" disabled>预演 Dry Run</button>
+                <button type="button" id="btn-exec-real" class="btn btn-primary btn-sm" disabled>正式执行</button>
+              </div>
+            </div>
+
+            <details id="exec-advanced-details" class="collapse-panel">
+              <summary class="collapse-summary">执行参数</summary>
+              <div class="collapse-body">
+                <div class="exec-options-grid">
+                  <div class="field">
+                    <label for="exec-scope" class="field-label">执行范围</label>
+                    <select id="exec-scope" class="select">
+                      <option value="all_ready">全部就绪</option>
+                      <option value="approved_only">仅人工已确认</option>
+                      <option value="selected">仅已勾选</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="exec-batch-size" class="field-label">单批上限</label>
+                    <input id="exec-batch-size" type="number" class="input" min="100" max="1500" value="1500" />
+                  </div>
+                  <div class="field">
+                    <label for="exec-batch-interval" class="field-label">批间间隔(秒)</label>
+                    <input id="exec-batch-interval" type="number" class="input" min="5" max="120" value="30" />
+                  </div>
+                  <div class="field field-checks">
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="exec-refresh-ark" role="switch" checked />
+                      <span class="toggle-track" aria-hidden="true"></span>
+                      <span class="toggle-label">刷新 Ark 快照</span>
+                    </label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="exec-sync-sha1" role="switch" checked />
+                      <span class="toggle-track" aria-hidden="true"></span>
+                      <span class="toggle-label">垃圾 SHA1 回写黑名单</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Segmented Switcher: Summary vs Detail -->
+          <div class="seg-bar">
+            <div class="seg-control" id="overview-seg-tabs" role="tablist" aria-label="方案总览视图切换">
+              <button type="button" class="seg-btn active" data-ov-tab="summary" role="tab" aria-selected="true">分类概览</button>
+              <button type="button" class="seg-btn" data-ov-tab="detail" role="tab" aria-selected="false">
+                <span>方案明细</span>
+                <span id="overview-total-hint" class="seg-count">0</span>
+              </button>
+            </div>
+            <button type="button" id="btn-ov-manage-cats" class="btn btn-ghost btn-xs">配置分类</button>
+          </div>
+
+          <!-- Pane 1: Summary (4 KPIs + Dynamic Category Chips) -->
+          <div id="ov-pane-summary" class="seg-pane active" role="tabpanel">
+            <div class="kpi-grid-4" id="overview-kpis">
+              <button type="button" id="kpi-card-pending" class="kpi-card kpi-compact kpi-card-action">
+                <div class="kpi-value text-warn" id="kpi-pending">0</div>
+                <div class="kpi-label">待确认</div>
+              </button>
+              <div class="kpi-card kpi-compact">
+                <div class="kpi-value text-accent" id="kpi-move">0</div>
+                <div class="kpi-label">可移动</div>
+              </div>
+              <div class="kpi-card kpi-compact">
+                <div class="kpi-value text-danger" id="kpi-trash">0</div>
+                <div class="kpi-label">进回收站</div>
+              </div>
+              <div class="kpi-card kpi-compact">
+                <div class="kpi-value" id="kpi-locked-skip">0</div>
+                <div class="kpi-label">已锁定</div>
+              </div>
+            </div>
+
+            <div class="card compact-card">
+              <div class="cat-chip-grid" id="overview-cat-grid" aria-label="动态分类统计"></div>
+            </div>
+          </div>
+
+          <!-- Pane 2: Full Plan Items Detail -->
+          <div id="ov-pane-detail" class="seg-pane" role="tabpanel">
+            <div class="card compact-card">
+              <div class="toolbar-row">
+                <div class="search-box">
+                  <svg class="icon-sm search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="overview-q" type="search" class="input" placeholder="搜索路径..." aria-label="搜索方案明细" />
+                </div>
+                <select id="overview-cat-filter" class="select" aria-label="分类筛选">
+                  <option value="">全部分类</option>
+                </select>
+                <select id="overview-action-filter" class="select" aria-label="动作筛选">
+                  <option value="">全部动作</option>
+                  <option value="trash">直删回收站</option>
+                  <option value="delete">移入待删除</option>
+                  <option value="cleanup">移入待清理</option>
+                  <option value="folder_move">整夹移动</option>
+                  <option value="file_move">单文件移动</option>
+                </select>
+                <select id="overview-decision-filter" class="select" aria-label="状态筛选">
+                  <option value="">全部状态</option>
+                  <option value="auto_ready">自动就绪</option>
+                  <option value="pending_review">待确认</option>
+                  <option value="approved">已确认</option>
+                  <option value="skipped">已跳过</option>
+                  <option value="executed">已执行</option>
+                  <option value="failed">失败</option>
+                </select>
+                <button type="button" id="btn-overview-refresh" class="btn btn-secondary btn-sm">刷新</button>
+              </div>
+
+              <div id="overview-batch-bar" class="batch-bar hidden">
+                <div class="batch-bar-left">
+                  <span>已选 <strong id="overview-selected-count">0</strong> 项</span>
+                  <button type="button" id="btn-overview-clear-sel" class="btn btn-ghost btn-xs">清空</button>
+                </div>
+                <div class="batch-bar-controls">
+                  <button type="button" class="btn btn-danger btn-xs" data-ov-batch="trash">直删回收站</button>
+                  <button type="button" class="btn btn-secondary btn-xs" data-ov-batch="move_delete">待删除</button>
+                  <button type="button" class="btn btn-primary btn-xs" data-ov-batch="approve">确认</button>
+                  <button type="button" class="btn btn-ghost btn-xs" data-ov-batch="skip">跳过</button>
+                </div>
+              </div>
+
+              <div class="list-header-bar">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="overview-check-page" />
+                  <span>全选本页</span>
+                </label>
+              </div>
+
+              <div id="overview-items-list" class="item-list"></div>
+              <div id="overview-pagination" class="pagination"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: Runs History & Trash Audit (V1.6 Segmented) -->
+        <section id="view-runs" class="view" aria-label="执行历史与审计回滚">
+          <div class="card compact-card">
+            <div class="card-header">
+              <div class="seg-control" id="runs-seg-tabs" role="tablist" aria-label="执行历史与审计切换">
+                <button type="button" class="seg-btn active" data-runs-tab="batches" role="tab" aria-selected="true">执行批次</button>
+                <button type="button" class="seg-btn" data-runs-tab="audit" role="tab" aria-selected="false">回收站审计</button>
+              </div>
+              <div class="header-actions" id="runs-batches-actions">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="runs-only-current-plan" role="switch" />
+                  <span class="toggle-track" aria-hidden="true"></span>
+                  <span class="toggle-label">仅当前方案</span>
+                </label>
+                <button type="button" id="btn-runs-refresh" class="btn btn-secondary btn-sm">刷新</button>
+              </div>
+              <div class="header-actions hidden" id="runs-audit-actions">
+                <select id="audit-run-select" class="select select-sm" style="width:auto;min-width:210px;" aria-label="选择审计批次">
+                  <option value="">选择执行批次...</option>
+                </select>
+                <button type="button" id="btn-audit-pane-export" class="btn btn-secondary btn-sm" disabled>导出 CSV</button>
+              </div>
+            </div>
+
+            <div id="runs-pane-batches" class="seg-pane active" role="tabpanel">
+              <div id="runs-list" class="runs-list"></div>
+              <div id="runs-pagination" class="pagination"></div>
+            </div>
+
+            <div id="runs-pane-audit" class="seg-pane" role="tabpanel">
+              <div id="audit-pane-list" class="audit-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: Scheduled Archiving & Ark Date Folding (V1.6 Segmented + External Sources) -->
+        <section id="view-schedules" class="view" aria-label="定时归档管理">
+          <div class="card compact-card">
+            <div class="card-header">
+              <div class="seg-control" id="sched-seg-tabs" role="tablist" aria-label="定时归档模式切换">
+                <button type="button" class="seg-btn active" data-sched-tab="content" role="tab" aria-selected="true">内容定时归档</button>
+                <button type="button" class="seg-btn" data-sched-tab="folding" role="tab" aria-selected="false">Ark 日期折叠</button>
+              </div>
+              <div class="header-actions" id="sched-content-actions">
+                <button type="button" id="btn-schedules-refresh" class="btn btn-secondary btn-sm">刷新</button>
+                <button type="button" id="btn-new-schedule" class="btn btn-primary btn-sm">新建定时</button>
+              </div>
+              <div class="header-actions hidden" id="sched-folding-actions">
+                <span id="ark-da-last-badge" class="badge badge-neutral">--</span>
+                <button type="button" id="btn-ark-da-preset7" class="btn btn-ghost btn-sm">推荐 7 天缓冲</button>
+                <button type="button" id="btn-ark-da-save" class="btn btn-secondary btn-sm">保存</button>
+                <button type="button" id="btn-ark-da-preview" class="btn btn-secondary btn-sm">预览</button>
+                <button type="button" id="btn-ark-da-run" class="btn btn-primary btn-sm">立即折叠</button>
+              </div>
+            </div>
+
+            <!-- Pane 1: Content Scheduled Archiving -->
+            <div id="sched-pane-content" class="seg-pane active" role="tabpanel">
+              <div id="schedules-list" class="schedule-grid"></div>
+            </div>
+
+            <!-- Pane 2: Ark Date Folding + External Sources Chips -->
+            <div id="sched-pane-folding" class="seg-pane" role="tabpanel">
+              <div class="form-grid-4">
+                <div class="field">
+                  <label for="ark-da-mode" class="field-label">保留方式</label>
+                  <select id="ark-da-mode" class="select">
+                    <option value="days">按天保留</option>
+                    <option value="current_month">仅保留当月</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ark-da-days" class="field-label">保留天数 (0~365)</label>
+                  <input id="ark-da-days" type="number" class="input" min="0" max="365" value="7" />
+                </div>
+                <div class="field">
+                  <span class="field-label">&nbsp;</span>
+                  <div class="check-box-control">
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="ark-da-auto" role="switch" />
+                      <span class="toggle-track" aria-hidden="true"></span>
+                      <span class="toggle-label">自动折叠</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="field-label">&nbsp;</span>
+                  <div class="check-box-control">
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="ark-da-clean-empty" role="switch" checked />
+                      <span class="toggle-track" aria-hidden="true"></span>
+                      <span class="toggle-label">清理空目录</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="folding-section">
+                <div class="folding-section-head">
+                  <span class="field-label">托管范围与目录</span>
+                  <div class="header-actions">
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="ark-da-cloud" role="switch" checked />
+                      <span class="toggle-track" aria-hidden="true"></span>
+                      <span class="toggle-label">云端</span>
+                    </label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="ark-da-local" role="switch" />
+                      <span class="toggle-track" aria-hidden="true"></span>
+                      <span class="toggle-label">本地</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="chip-group">
+                  <label class="sel-chip">
+                    <input type="checkbox" id="ark-da-cat-offline" class="sel-chip-input" checked />
+                    <span class="sel-chip-body">
+                      <svg class="chip-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>离线目录</span>
+                    </span>
+                  </label>
+                  <label class="sel-chip">
+                    <input type="checkbox" id="ark-da-cat-output" class="sel-chip-input" checked />
+                    <span class="sel-chip-body">
+                      <svg class="chip-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>解压输出</span>
+                    </span>
+                  </label>
+                  <label class="sel-chip">
+                    <input type="checkbox" id="ark-da-cat-archive" class="sel-chip-input" checked />
+                    <span class="sel-chip-body">
+                      <svg class="chip-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>原包留存</span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="folding-section">
+                <div class="folding-section-head">
+                  <span class="field-label">外部监控来源（按 YYYY-MM-DD 折叠）</span>
+                  <button type="button" id="btn-ark-sources-refresh" class="btn btn-ghost btn-xs">刷新来源</button>
+                </div>
+                <div id="ark-da-extra-sources" class="chip-group"></div>
+              </div>
+
+              <div id="ark-da-preview-box" class="diff-section hidden">
+                <div id="ark-da-preview-summary" class="run-summary-chips"></div>
+                <div id="ark-da-preview-list" class="diff-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: Rules & Dictionary (V1.6 Unified Segmented Control) -->
+        <section id="view-rules" class="view" aria-label="规则词库配置">
+          <div class="card compact-card">
+            <div class="card-header">
+              <div class="seg-control" id="rules-subtabs" role="tablist" aria-label="规则配置分组">
+                <button type="button" class="seg-btn active" data-rule-tab="categories" role="tab" aria-selected="true">分类与目标</button>
+                <button type="button" class="seg-btn" data-rule-tab="naming" role="tab" aria-selected="false">命名清洗与日期</button>
+                <button type="button" class="seg-btn" data-rule-tab="junk" role="tab" aria-selected="false">垃圾与黑名单</button>
+                <button type="button" class="seg-btn" data-rule-tab="ai" role="tab" aria-selected="false">AI 提示词与导入</button>
+              </div>
+              <div class="header-actions">
+                <button type="button" id="btn-rules-reload" class="btn btn-ghost btn-sm">重载</button>
+                <button type="button" id="btn-rules-save" class="btn btn-secondary btn-sm">保存</button>
+                <button type="button" id="btn-rules-save-recompute" class="btn btn-primary btn-sm">保存并重算</button>
+              </div>
+            </div>
+
+            <!-- Sub-Tab 1: Dynamic Categories + Output Library & SHA1 Index -->
+            <div id="rules-pane-categories" class="rule-pane active" role="tabpanel">
+              <div class="output-lib-strip">
+                <div class="field">
+                  <label for="rule-default-output-cid" class="field-label">默认成品输出目录 CID（留空=原地整理）</label>
+                  <input id="rule-default-output-cid" type="text" class="input" placeholder="留空表示在源目录原地整理" />
+                </div>
+                <div class="check-box-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="rule-clean-shells" role="switch" checked />
+                    <span class="toggle-track" aria-hidden="true"></span>
+                    <span class="toggle-label">搬空旧日期壳自动清理</span>
+                  </label>
+                </div>
+                <div class="output-lib-actions">
+                  <span id="output-index-badge" class="badge badge-neutral">SHA1 索引 0</span>
+                  <button type="button" id="btn-sync-output-index" class="btn btn-secondary">同步成品库 SHA1 索引</button>
+                </div>
+              </div>
+
+              <div class="pane-toolbar">
+                <span class="text-muted text-xs">优先级数值越小越先匹配</span>
+                <div class="header-actions">
+                  <button type="button" id="btn-reset-categories" class="btn btn-ghost btn-xs">恢复默认模板</button>
+                  <button type="button" id="btn-add-category" class="btn btn-primary btn-xs">新增分类</button>
+                </div>
+              </div>
+              <div id="categories-list" class="cat-rule-list"></div>
+            </div>
+
+            <!-- Sub-Tab 2: Naming & Date Cleaning -->
+            <div id="rules-pane-naming" class="rule-pane" role="tabpanel">
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="rule-delete-year" class="field-label">旧资源直入待删除年份阈值</label>
+                  <input id="rule-delete-year" type="number" class="input" min="2000" max="2100" value="2020" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="rule-strip-prefixes" class="field-label">命名清洗冗余前缀与标签（每行一条）</label>
+                <textarea id="rule-strip-prefixes" class="textarea" rows="8"></textarea>
+              </div>
+            </div>
+
+            <!-- Sub-Tab 3: Junk & Blacklist -->
+            <div id="rules-pane-junk" class="rule-pane" role="tabpanel">
+              <div class="form-grid-3">
+                <div class="field">
+                  <label for="rule-small-video" class="field-label">低质小视频阈值 (MB)</label>
+                  <input id="rule-small-video" type="number" step="1" min="0" class="input" value="100" />
+                </div>
+                <div class="field">
+                  <label for="rule-ad-max-mb" class="field-label">广告词最大体积 (MB)</label>
+                  <input id="rule-ad-max-mb" type="number" step="1" min="0" class="input" value="20" />
+                </div>
+                <div class="field">
+                  <label for="rule-dedup-policy" class="field-label">SHA1 查重保留策略</label>
+                  <select id="rule-dedup-policy" class="select">
+                    <option value="cleanest">最干净命名优先</option>
+                    <option value="newest">最新文件优先</option>
+                    <option value="oldest">最早文件优先</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-2 form-grid-stretch">
+                <div class="field field-stretch">
+                  <label for="rule-ad-keywords" class="field-label">广告垃圾关键词（每行一条）</label>
+                  <textarea id="rule-ad-keywords" class="textarea textarea-fill" rows="7"></textarea>
+                </div>
+                <div class="field-stack">
+                  <div class="field field-stretch">
+                    <label for="rule-ad-exts" class="field-label">广告 / 导航扩展名</label>
+                    <textarea id="rule-ad-exts" class="textarea textarea-fill" rows="3"></textarea>
+                  </div>
+                  <div class="field field-stretch">
+                    <label for="rule-small-dirs" class="field-label">小视频生效目录关键词（留空全量）</label>
+                    <textarea id="rule-small-dirs" class="textarea textarea-fill" rows="3"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-Tab 4: AI Prompt & JSON Import (V1.6 Two-Step Segmented Switch) -->
+            <div id="rules-pane-ai" class="rule-pane" role="tabpanel">
+              <div class="pane-toolbar">
+                <div class="seg-control" id="ai-step-tabs" role="tablist" aria-label="AI 提示词与导入步骤">
+                  <button type="button" class="seg-btn active" data-ai-step="generate" role="tab" aria-selected="true">① 生成提示词</button>
+                  <button type="button" class="seg-btn" data-ai-step="import" role="tab" aria-selected="false">② 导入 AI JSON</button>
+                </div>
+              </div>
+
+              <!-- Step 1: Generate Prompt -->
+              <div id="ai-pane-generate" class="seg-pane active" role="tabpanel">
+                <div class="ai-block">
+                  <div class="form-grid-3">
+                    <div class="field">
+                      <label for="ai-prompt-mode-select" class="field-label">提示词来源</label>
+                      <select id="ai-prompt-mode-select" class="select">
+                        <option value="cid" selected>目录 CID 采样</option>
+                        <option value="plan">当前方案待确认项</option>
+                        <option value="rules">仅当前规则</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="ai-user-note" class="field-label">附加整理意图（可选）</label>
+                      <input id="ai-user-note" type="text" class="input" maxlength="500" placeholder="例如：识别新增作者并补充清洗前缀" />
+                    </div>
+                    <div class="field">
+                      <span class="field-label">&nbsp;</span>
+                      <button type="button" id="btn-ai-gen-prompt" class="btn btn-primary btn-combo full-width">生成提示词</button>
+                    </div>
+                  </div>
+
+                  <!-- Mode: CID Sampling -->
+                  <div id="ai-cid-options" class="cid-sample-grid">
+                    <div class="field">
+                      <label for="ai-cid-target-select" class="field-label">Ark 目标快选</label>
+                      <div class="input-combo">
+                        <select id="ai-cid-target-select" class="select">
+                          <option value="">-- 手填 CID --</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-combo" data-manage-targets="ai">+ 管理常用目录</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="ai-cid-input" class="field-label">目录 CID</label>
+                      <input id="ai-cid-input" type="text" class="input" placeholder="如 31234567890" />
+                    </div>
+                    <div class="field">
+                      <label for="ai-cid-depth" class="field-label">深度 (1~10) / 样本上限</label>
+                      <div class="inline-input-group">
+                        <input id="ai-cid-depth" type="number" class="input" min="1" max="10" value="4" aria-label="采样深度" />
+                        <input id="ai-cid-max-samples" type="number" class="input" min="10" max="300" value="120" aria-label="样本上限" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span class="field-label">&nbsp;</span>
+                      <div class="check-box-control">
+                        <label class="toggle-switch">
+                          <input type="checkbox" id="ai-cid-force-refresh" role="switch" />
+                          <span class="toggle-track" aria-hidden="true"></span>
+                          <span class="toggle-label">强制重扫</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Mode: Active Plan Pending Items -->
+                  <div id="ai-plan-options" class="form-grid-2 hidden">
+                    <div class="field">
+                      <label for="ai-plan-max-items" class="field-label">最大条目数 (1~300)</label>
+                      <input id="ai-plan-max-items" type="number" class="input" min="1" max="300" value="80" />
+                    </div>
+                    <div class="field">
+                      <span class="field-label">&nbsp;</span>
+                      <div class="check-box-control">
+                        <label class="toggle-switch">
+                          <input type="checkbox" id="ai-plan-include-rules" role="switch" checked />
+                          <span class="toggle-track" aria-hidden="true"></span>
+                          <span class="toggle-label">附带当前规则词库</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="pane-toolbar">
+                    <div id="ai-prompt-stats" class="run-summary-chips"></div>
+                    <div class="header-actions">
+                      <button type="button" id="btn-download-prompt" class="btn btn-ghost btn-xs" disabled>下载 .txt</button>
+                      <button type="button" id="btn-copy-prompt" class="btn btn-secondary btn-xs" disabled>一键复制</button>
+                      <button type="button" id="btn-ai-next-import" class="btn btn-info-outline btn-xs">下一步：导入 JSON</button>
+                    </div>
+                  </div>
+
+                  <textarea id="ai-prompt-output" class="textarea prompt-textarea" rows="12" readonly placeholder="点击「生成提示词」后在此展示，复制给外部 AI 生成 JSON 后切至「② 导入 AI JSON」..."></textarea>
+                </div>
+              </div>
+
+              <!-- Step 2: Import AI JSON -->
+              <div id="ai-pane-import" class="seg-pane" role="tabpanel">
+                <div class="ai-block">
+                  <div class="pane-toolbar">
+                    <div class="header-actions">
+                      <label class="toggle-switch">
+                        <input type="checkbox" id="import-apply-rules" role="switch" checked />
+                        <span class="toggle-track" aria-hidden="true"></span>
+                        <span class="toggle-label">应用规则变更</span>
+                      </label>
+                      <label class="toggle-switch" id="import-apply-items-wrap">
+                        <input type="checkbox" id="import-apply-items" role="switch" checked />
+                        <span class="toggle-track" aria-hidden="true"></span>
+                        <span class="toggle-label">回填条目建议</span>
+                      </label>
+                      <label class="toggle-switch" id="import-recompute-wrap">
+                        <input type="checkbox" id="import-recompute" role="switch" />
+                        <span class="toggle-track" aria-hidden="true"></span>
+                        <span class="toggle-label">应用后同步重算</span>
+                      </label>
+                    </div>
+                    <div class="header-actions">
+                      <button type="button" id="btn-ai-import-preview" class="btn btn-secondary btn-sm">预览 Diff</button>
+                      <button type="button" id="btn-ai-import-apply" class="btn btn-primary btn-sm" disabled>确认应用</button>
+                    </div>
+                  </div>
+
+                  <textarea id="ai-import-raw" class="textarea" rows="9" placeholder='粘贴外部 AI 返回的 JSON（自动剥离 Markdown 代码块围栏）：{"rule_changes": [...], "item_suggestions": [...]}'></textarea>
+
+                  <div id="ai-import-diff-wrap" class="diff-section hidden">
+                    <div id="ai-import-summary" class="run-summary-chips"></div>
+                    <div class="diff-columns">
+                      <div class="field">
+                        <div class="field-label">规则变更 Diff</div>
+                        <div id="ai-import-rule-diffs" class="diff-list"></div>
+                      </div>
+                      <div class="field">
+                        <div class="field-label">条目建议 Diff</div>
+                        <div id="ai-import-item-diffs" class="diff-list"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" aria-label="移动端导航">
+      <button type="button" class="mobile-nav-item active" data-tab="review">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>确认</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="overview">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+        <span>总览</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="runs">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+        <span>审计</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="schedules">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+        <span>定时</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-tab="rules">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>规则</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: New Scan -->
+  <div id="modal-scan" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-scan-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-scan-title" class="modal-title">新建扫描</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-scan" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-scan" class="modal-body">
+        <div class="field">
+          <label for="scan-name" class="field-label">方案名称</label>
+          <input id="scan-name" type="text" class="input" placeholder="例如：整理2-日常扫描" required />
+        </div>
+        <div class="field">
+          <label for="scan-target-select" class="field-label">Ark 目标</label>
+          <div class="input-combo">
+            <select id="scan-target-select" class="select">
+              <option value="">-- 手动填写下方 CID --</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-combo" data-manage-targets="scan">+ 管理常用目录</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="scan-target-cid" class="field-label">目标目录 CID</label>
+          <input id="scan-target-cid" type="text" class="input" placeholder="例如：31234567890" />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="scan-output-cid" class="field-label">成品输出目录 CID（留空继承默认/原地）</label>
+            <input id="scan-output-cid" type="text" class="input" placeholder="可选，留空继承规则默认输出库" />
+          </div>
+          <div class="field">
+            <label for="scan-recent-days" class="field-label">仅扫最近 N 天日期目录 (0=全量)</label>
+            <input id="scan-recent-days" type="number" class="input" min="0" max="365" value="0" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="scan-depth" class="field-label">扫描深度 (1~10)</label>
+            <input id="scan-depth" type="number" class="input" min="1" max="10" value="10" />
+          </div>
+          <div class="field">
+            <span class="field-label">&nbsp;</span>
+            <div class="check-box-control">
+              <label class="toggle-switch">
+                <input type="checkbox" id="scan-force-refresh" role="switch" checked />
+                <span class="toggle-track" aria-hidden="true"></span>
+                <span class="toggle-label">强制刷新快照</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-scan">取消</button>
+          <button type="submit" id="btn-submit-scan" class="btn btn-primary">启动扫描</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Item Edit & Live Name Preview -->
+  <div id="modal-item-edit" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-item-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-item-title" class="modal-title">编辑决策与改名</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-item-edit" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-item-edit" class="modal-body">
+        <input type="hidden" id="edit-item-id" />
+        <div class="path-box">
+          <div class="path-label">原路径</div>
+          <div id="edit-src-path" class="path-code"></div>
+          <div class="path-label">建议路径</div>
+          <div id="edit-suggested-path" class="path-code text-accent"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="edit-decision" class="field-label">决策动作</label>
+            <select id="edit-decision" class="select">
+              <option value="approve">确认归档 / 改名</option>
+              <option value="move_delete">移入待删除</option>
+              <option value="move_cleanup">移入待清理</option>
+              <option value="trash">直删 115 回收站（不可回滚）</option>
+              <option value="skip">跳过</option>
+              <option value="reset">重置默认</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="edit-category" class="field-label">目标分类</label>
+            <select id="edit-category" class="select">
+              <option value="">沿用默认</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="edit-year-month" class="field-label">年份 / 年月</label>
+            <input id="edit-year-month" type="text" class="input" placeholder="YYYY 或 YYYY-MM" />
+          </div>
+          <div class="field">
+            <label for="edit-author" class="field-label">子目录 / 作者</label>
+            <input id="edit-author" type="text" class="input" placeholder="可选" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="edit-custom-name" class="field-label">自定义名称</label>
+          <input id="edit-custom-name" type="text" class="input" placeholder="输入文件名或目录名..." />
+          <div class="preview-strip">
+            <span class="preview-tag">清洗预览</span>
+            <code id="edit-cleaned-preview" class="preview-value">...</code>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="edit-custom-dst" class="field-label">自定义完整目标路径（可选）</label>
+          <input id="edit-custom-dst" type="text" class="input" placeholder="留空则自动拼装，禁止含 .." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-item-edit">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Real Execution Double Confirmation -->
+  <div id="modal-exec-confirm" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-exec-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-exec-title" class="modal-title">正式执行 · 二次确认</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-exec-confirm" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="confirm-split">
+          <div class="confirm-box safe">
+            <div class="confirm-box-label">可回滚移动 / 改名</div>
+            <div class="confirm-box-val"><span id="confirm-move-count">0</span> 条</div>
+            <div class="confirm-box-sub">支持回滚</div>
+          </div>
+          <div class="confirm-box danger">
+            <div class="confirm-box-label">直入 115 回收站</div>
+            <div class="confirm-box-val"><span id="confirm-trash-count">0</span> 条</div>
+            <div class="confirm-box-sub">不可自动回滚</div>
+          </div>
+        </div>
+
+        <div id="confirm-trash-gate" class="danger-gate hidden">
+          <label class="checkbox-label">
+            <input type="checkbox" id="confirm-trash-checkbox" />
+            <span>确认将上述 <strong id="confirm-trash-inline">0</strong> 条直删至 115 回收站（不可自动回滚）</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-exec-confirm">取消</button>
+          <button type="button" id="btn-confirm-exec-submit" class="btn btn-danger">确认执行</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Run Detail & Logs -->
+  <div id="modal-run-detail" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-run-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-run-title" class="modal-title">执行详情与日志</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-run-detail" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="run-detail-meta" class="detail-meta-grid"></div>
+        <div class="field">
+          <div class="field-label">日志</div>
+          <pre id="run-detail-logs" class="log-console"></pre>
+        </div>
+        <div id="run-detail-errors-wrap" class="field hidden">
+          <div class="field-label text-danger">错误</div>
+          <pre id="run-detail-errors" class="log-console log-errors"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Trash Audit Table -->
+  <div id="modal-trash-audit" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-audit-title">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-audit-title" class="modal-title">回收站直删审计</h3>
+          <p id="audit-subtitle" class="text-muted text-xs"></p>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-audit-export-csv" class="btn btn-secondary btn-sm">导出 CSV</button>
+          <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-trash-audit" aria-label="关闭">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="trash-audit-list" class="audit-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Schedule Create/Edit -->
+  <div id="modal-schedule" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-sched-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-sched-title" class="modal-title">定时归档配置</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-schedule" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-schedule" class="modal-body">
+        <input type="hidden" id="sched-id" />
+        <div class="field">
+          <label for="sched-name" class="field-label">任务名称</label>
+          <input id="sched-name" type="text" class="input" required />
+        </div>
+        <div class="field">
+          <label for="sched-target-select" class="field-label">Ark 目标</label>
+          <div class="input-combo">
+            <select id="sched-target-select" class="select">
+              <option value="">-- 手动填写下方 CID --</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-combo" data-manage-targets="sched">+ 管理常用目录</button>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="sched-target-cid" class="field-label">源目录 CID</label>
+            <input id="sched-target-cid" type="text" class="input" required />
+          </div>
+          <div class="field">
+            <label for="sched-depth" class="field-label">深度 (1~10)</label>
+            <input id="sched-depth" type="number" class="input" min="1" max="10" value="10" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="sched-output-cid" class="field-label">成品输出 CID（留空继承默认）</label>
+            <input id="sched-output-cid" type="text" class="input" placeholder="可选" />
+          </div>
+          <div class="field">
+            <label for="sched-recent-days" class="field-label">仅扫最近 N 天 (0=全量)</label>
+            <input id="sched-recent-days" type="number" class="input" min="0" max="365" value="0" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="sched-cron" class="field-label">Cron 表达式</label>
+          <input id="sched-cron" type="text" class="input" value="30 3 * * *" required />
+          <div class="preset-chips">
+            <button type="button" class="chip-btn" data-cron="30 3 * * *">每天 03:30</button>
+            <button type="button" class="chip-btn" data-cron="0 2 * * *">每天 02:00</button>
+            <button type="button" class="chip-btn" data-cron="30 4 * * 0">每周日 04:30</button>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="sched-policy" class="field-label">执行策略</label>
+            <select id="sched-policy" class="select">
+              <option value="auto_safe_only">自动安全项 (auto_safe_only)</option>
+              <option value="plan_only">仅生成方案 (plan_only)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sched-max-items" class="field-label">熔断上限</label>
+            <input id="sched-max-items" type="number" class="input" min="1" value="2000" required />
+          </div>
+        </div>
+        <div class="field field-checks">
+          <label class="toggle-switch">
+            <input type="checkbox" id="sched-enabled" role="switch" />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-label">启用定时</span>
+          </label>
+          <label class="toggle-switch">
+            <input type="checkbox" id="sched-pause-ark" role="switch" />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-label">执行期间暂停 Ark 巡检</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-schedule">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Bearer Token Auth -->
+  <div id="modal-auth" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-auth-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-auth-title" class="modal-title">访问令牌验证</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-auth" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-auth" class="modal-body">
+        <div class="field">
+          <label for="auth-token-input" class="field-label">ARCHIVER_ACCESS_TOKEN</label>
+          <input id="auth-token-input" type="password" class="input" placeholder="输入访问令牌" autocomplete="current-password" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-auth-clear" class="btn btn-ghost">清除令牌</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 8: Category Rule Create/Edit -->
+  <div id="modal-category" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cat-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-cat-title" class="modal-title">编辑分类</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-category" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-category" class="modal-body">
+        <input type="hidden" id="cat-edit-index" value="-1" />
+        <input type="hidden" id="cat-edit-id" />
+        <input type="hidden" id="cat-edit-builtin" value="false" />
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cat-name" class="field-label">分类名</label>
+            <input id="cat-name" type="text" class="input" maxlength="48" required />
+          </div>
+          <div class="field">
+            <label for="cat-target-path" class="field-label">目标目录前缀</label>
+            <input id="cat-target-path" type="text" class="input" required />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="cat-mode" class="field-label">归类模式</label>
+            <select id="cat-mode" class="select">
+              <option value="keyword_sub">关键词/子目录</option>
+              <option value="date_tree">按年月归档</option>
+              <option value="archive">压缩包</option>
+              <option value="quarantine">隔离</option>
+              <option value="junk">垃圾直删</option>
+              <option value="fallback">兜底待确认</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cat-default-action" class="field-label">默认动作</label>
+            <select id="cat-default-action" class="select">
+              <option value="file_move">单文件移动</option>
+              <option value="folder_move">整夹移动</option>
+              <option value="delete">移入待删除</option>
+              <option value="cleanup">移入待清理</option>
+              <option value="trash">直删回收站</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cat-priority" class="field-label">优先级 (1~999)</label>
+            <input id="cat-priority" type="number" class="input" min="1" max="999" value="60" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cat-keywords" class="field-label">一级关键词</label>
+            <textarea id="cat-keywords" class="textarea" rows="3" placeholder="逗号或换行分隔"></textarea>
+          </div>
+          <div class="field">
+            <label for="cat-extensions" class="field-label">扩展名（可选）</label>
+            <textarea id="cat-extensions" class="textarea" rows="3" placeholder=".zip, .rar"></textarea>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label-row">
+            <label class="field-label">二级子目录规则（可选）</label>
+            <button type="button" id="btn-add-sub-rule" class="btn btn-secondary btn-xs">新增子规则</button>
+          </div>
+          <div id="cat-sub-rules-list" class="author-rules-list"></div>
+        </div>
+
+        <div class="field">
+          <label class="toggle-switch">
+            <input type="checkbox" id="cat-enabled" role="switch" checked />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-label">启用此分类</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-category">取消</button>
+          <button type="submit" class="btn btn-primary">确定</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 9: Manage Custom Targets (V1.5) -->
+  <div id="modal-targets" class="modal-overlay modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="modal-targets-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-targets-title" class="modal-title">管理常用整理目录</h3>
+        <button type="button" class="btn btn-ghost btn-xs btn-icon-only" data-close-modal="modal-targets" aria-label="关闭">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="form-target-create" class="target-create-row">
+          <div class="field">
+            <label for="target-new-name" class="field-label">目录名称</label>
+            <input id="target-new-name" type="text" class="input" maxlength="64" placeholder="如：老片合集" required />
+          </div>
+          <div class="field">
+            <label for="target-new-cid" class="field-label">115 目录 CID</label>
+            <input id="target-new-cid" type="text" class="input" maxlength="64" placeholder="如：31234567890" required />
+          </div>
+          <div class="field target-depth-field">
+            <label for="target-new-depth" class="field-label">深度</label>
+            <input id="target-new-depth" type="number" class="input" min="1" max="10" value="10" />
+          </div>
+          <button type="submit" id="btn-target-add" class="btn btn-primary btn-combo">添加</button>
+        </form>
+
+        <div id="targets-manager-list" class="cat-rule-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

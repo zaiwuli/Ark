@@ -13,7 +13,10 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath \
     -ldflags="-s -w -X github.com/zaiwuli/Ark/internal/config.Version=${APP_VERSION} -X github.com/zaiwuli/Ark/internal/config.Commit=${BUILD_COMMIT} -X github.com/zaiwuli/Ark/internal/config.BuildTime=${BUILD_TIME}" \
-    -o /out/ark ./cmd/ark
+    -o /out/ark ./cmd/ark \
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" \
+    -o /out/ark-archiver ./cmd/archiver
 
 FROM alpine:3.21 AS runtime
 ARG TARGETARCH=amd64
@@ -29,6 +32,7 @@ RUN sed -i 's/\r$//' /tmp/install_7zip.sh \
 
 WORKDIR /app
 COPY --from=builder /out/ark /usr/local/bin/ark
+COPY --from=builder /out/ark-archiver /usr/local/bin/ark-archiver
 COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md
 
@@ -46,7 +50,7 @@ ENV TZ=Asia/Shanghai \
     GOMEMLIMIT=48MiB \
     GOGC=50
 
-EXPOSE 5656
+EXPOSE 6656 6657
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["/usr/local/bin/ark", "--healthcheck"]

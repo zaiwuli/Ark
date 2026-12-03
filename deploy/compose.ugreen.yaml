@@ -9,11 +9,19 @@ services:
       # PUID: "1000"
       # PGID: "10"
       # UMASK: "002"
+      ARK_LISTEN_ADDR: ":6656"
       ARK_DATA_DIR: /config
       ARK_WORK_DIR: /data
       ARK_MEM_LIMIT_MB: "48"
       GOMEMLIMIT: 48MiB
       GOGC: "50"
+      ARCHIVER_ENABLED: "true"
+      ARCHIVER_LISTEN_ADDR: ":6657"
+      ARCHIVER_ARK_BASE_URL: "http://127.0.0.1:6656"
+      ARCHIVER_ARK_TOKEN: ""          # Ark 开启鉴权时填 admin token，免鉴权留空
+      ARCHIVER_ACCESS_TOKEN: ""       # 旁路自身访问令牌，留空则局域网免登录
+      ARCHIVER_DATA_DIR: "/config"
+      ARCHIVER_MEM_LIMIT_MB: "32"
       # 若希望严格锁死 100m 容器硬上限，可将下方 mem_limit 改为 100m 并取消注释下一行：
       # ARK_EXTRACT_MAX_DICT_MB: "48"
     volumes:
@@ -21,9 +29,10 @@ services:
       - /volume1/docker/ark:/config
       - /volume1/downloads/ark:/data
     ports:
-      - "5656:5656"
-    # 空闲常驻约 15-25MB；256m 仅作大字典 7z 解压瞬时安全垫，解压完即释放
+      - "6656:6656"
+      - "6657:6657"
+    # 空闲常驻约 15-25MB；320m 为 Ark + 旁路 Archiver 与 7z 解压安全垫
     mem_reservation: 64m
-    mem_limit: 256m
+    mem_limit: 320m
     init: true
     stop_grace_period: 30s
