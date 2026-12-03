@@ -186,15 +186,47 @@ const fmtUptime = (sec) => {
   return `${s} 秒`;
 };
 
-/* Theme & Dynamic iOS Status Bar Theme Color */
-function initTheme() { applyTheme(localStorage.getItem('ark_theme') || 'dark'); }
+/* Theme & Dynamic iOS Status Bar Theme Color + Cross-App Sync */
+function getArchiverUrl(theme) {
+  const curPort = parseInt(window.location.port, 10);
+  const targetPort = Number.isFinite(curPort) && curPort > 0 ? (curPort + 1) : 5657;
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  return `${window.location.protocol}//${window.location.hostname}:${targetPort}/?theme=${encodeURIComponent(resolved)}`;
+}
+function syncArchiverLinks(theme) {
+  const resolved = theme || document.documentElement.getAttribute('data-theme') || 'dark';
+  const href = getArchiverUrl(resolved);
+  ['nav-archiver-link', 'mobile-archiver-link'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.href = href;
+  });
+}
+function initTheme() {
+  let theme = '';
+  try {
+    const url = new URL(window.location.href);
+    const q = url.searchParams.get('theme');
+    if (q === 'light' || q === 'dark') {
+      theme = q;
+      url.searchParams.delete('theme');
+      const clean = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '') + url.hash;
+      window.history.replaceState(null, '', clean);
+    }
+  } catch {}
+  if (!theme) {
+    try { theme = localStorage.getItem('ark_theme') || 'dark'; } catch { theme = 'dark'; }
+  }
+  applyTheme(theme);
+}
 function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem('ark_theme', theme);
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', resolved);
+  try { localStorage.setItem('ark_theme', resolved); } catch {}
   const label = document.getElementById('theme-label');
-  if (label) label.textContent = theme === 'dark' ? '浅色' : '深色';
+  if (label) label.textContent = resolved === 'dark' ? '浅色' : '深色';
   const meta = document.getElementById('meta-theme-color');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1120' : '#f1f5f9');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#ffffff');
+  syncArchiverLinks(resolved);
 }
 function toggleTheme() {
   applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark');
@@ -1258,10 +1290,11 @@ async function copyText(id) {
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
-  const archiverLink = document.getElementById('nav-archiver-link');
-  if (archiverLink) {
-    archiverLink.href = `${window.location.protocol}//${window.location.hostname}:5657`;
-  }
+  syncArchiverLinks();
+  ['nav-archiver-link', 'mobile-archiver-link'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => syncArchiverLinks());
+  });
   const fi = document.getElementById('imp-file');
   fi.addEventListener('change', () => setSelectedFile(fi.files[0]));
   const dropPanel = document.getElementById('import-drop-panel');

@@ -183,24 +183,62 @@
     window.setTimeout(() => el.remove(), 3800);
   }
 
-  /* ==================== Theme (Light / Dark) ==================== */
+  /* ==================== Theme (Light / Dark) + Cross-App Sync ==================== */
+  function getArkUrl(theme) {
+    let port = '';
+    if (state.status && state.status.ark_base_url) {
+      try {
+        const parsed = new URL(state.status.ark_base_url);
+        if (parsed.port) port = parsed.port;
+      } catch {}
+    }
+    if (!port) {
+      const curPort = parseInt(window.location.port, 10);
+      port = Number.isFinite(curPort) && curPort > 1 ? String(curPort - 1) : '5656';
+    }
+    const resolved = theme === 'light' ? 'light' : 'dark';
+    return `${window.location.protocol}//${window.location.hostname}:${port}/?theme=${encodeURIComponent(resolved)}`;
+  }
+
+  function syncArkLinks(theme) {
+    const resolved = theme || document.documentElement.getAttribute('data-theme') || 'dark';
+    const href = getArkUrl(resolved);
+    ['nav-ark-link', 'mobile-ark-link'].forEach((id) => {
+      const el = $(id);
+      if (el) el.href = href;
+    });
+  }
+
   function applyTheme(theme) {
     const resolved = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', resolved);
     try { window.localStorage.setItem(THEME_KEY, resolved); } catch {}
     const meta = $('meta-theme-color');
-    if (meta) meta.setAttribute('content', resolved === 'light' ? '#F8FAFC' : '#0F172A');
+    if (meta) meta.setAttribute('content', resolved === 'light' ? '#FFFFFF' : '#0F172A');
     const sun = $('icon-theme-sun');
     const moon = $('icon-theme-moon');
     const label = $('theme-toggle-label');
     if (sun) sun.classList.toggle('hidden', resolved === 'light');
     if (moon) moon.classList.toggle('hidden', resolved === 'dark');
     if (label) label.textContent = resolved === 'light' ? '深色' : '浅色';
+    syncArkLinks(resolved);
   }
 
   function initTheme() {
-    let saved = 'dark';
-    try { saved = window.localStorage.getItem(THEME_KEY) || 'dark'; } catch {}
+    let saved = '';
+    try {
+      const url = new URL(window.location.href);
+      const q = url.searchParams.get('theme');
+      if (q === 'light' || q === 'dark') {
+        saved = q;
+        url.searchParams.delete('theme');
+        const clean = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '') + url.hash;
+        window.history.replaceState(null, '', clean);
+      }
+    } catch {}
+    if (!saved) {
+      try { saved = window.localStorage.getItem(THEME_KEY) || 'dark'; } catch { saved = 'dark'; }
+    }
     applyTheme(saved);
   }
 
@@ -470,17 +508,7 @@
 
   function renderStatus(s) {
     $('brand-ver').textContent = `${s.app || 'Ark Archiver'} · ${s.version || '1.4.0'}`;
-    const arkLink = $('nav-ark-link');
-    if (arkLink) {
-      let port = '5656';
-      if (s.ark_base_url) {
-        try {
-          const parsed = new URL(s.ark_base_url);
-          if (parsed.port) port = parsed.port;
-        } catch {}
-      }
-      arkLink.href = `${window.location.protocol}//${window.location.hostname}:${port}`;
-    }
+    syncArkLinks();
     const setDot = (id, text, cls) => {
       const el = $(id);
       if (!el) return;
@@ -2204,9 +2232,13 @@
     // Theme toggle
     $('btn-theme-toggle').addEventListener('click', toggleTheme);
 
-    // Navigation tabs
-    document.querySelectorAll('.nav-item, .mobile-nav-item').forEach((btn) => {
+    // Navigation tabs & cross-app Ark link sync
+    document.querySelectorAll('.nav-item[data-tab], .mobile-nav-item[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    ['nav-ark-link', 'mobile-ark-link'].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener('click', () => syncArkLinks());
     });
 
     // Rules sub-tabs

@@ -11,7 +11,7 @@
   --color-background: #0B1120;
   --color-foreground: #F8FAFC;
   --color-card: #131C2E;
-  --color-card-glass: rgba(19, 28, 46, 0.90);
+  --color-card-glass: #0F172A;
   --color-card-foreground: #F8FAFC;
   --color-muted: #1E293B;
   --color-muted-foreground: #94A3B8;
@@ -35,7 +35,7 @@
   --surface-elevated: #1E293B;
   --surface-subtle: rgba(10, 15, 29, 0.68);
   --surface-input: #0D1526;
-  --surface-topbar: rgba(11, 17, 32, 0.92);
+  --surface-topbar: #0F172A;
   --surface-hover: rgba(255, 255, 255, 0.06);
   --surface-batch: rgba(30, 41, 59, 0.96);
   --surface-banner: linear-gradient(135deg, rgba(19, 28, 46, 0.96), rgba(30, 41, 59, 0.92));
@@ -66,7 +66,7 @@
   --shadow-seg: 0 1px 3px rgba(0, 0, 0, 0.42);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.34);
   --shadow-lg: 0 12px 26px rgba(0, 0, 0, 0.46);
-  --sidebar-w: 248px;
+  --sidebar-w: 236px;
   --topbar-h: 60px;
 }
 
@@ -82,7 +82,7 @@
   --color-background: #F1F5F9;
   --color-foreground: #0F172A;
   --color-card: #FFFFFF;
-  --color-card-glass: rgba(255, 255, 255, 0.94);
+  --color-card-glass: #FFFFFF;
   --color-card-foreground: #0F172A;
   --color-muted: #E2E8F0;
   --color-muted-foreground: #475569;
@@ -106,7 +106,7 @@
   --surface-elevated: #FFFFFF;
   --surface-subtle: #F8FAFC;
   --surface-input: #FFFFFF;
-  --surface-topbar: rgba(255, 255, 255, 0.94);
+  --surface-topbar: #FFFFFF;
   --surface-hover: rgba(15, 23, 42, 0.05);
   --surface-batch: #F0FDF4;
   --surface-banner: linear-gradient(135deg, #EFF6FF, #F8FAFC);
@@ -318,9 +318,8 @@ html, body {
   z-index: 25;
   min-height: var(--topbar-h);
   background: var(--surface-topbar);
-  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--color-border-subtle);
-  padding: 10px var(--space-2xl);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) var(--space-2xl) 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1025,12 +1024,11 @@ a.btn { text-decoration: none; }
   right: 0;
   z-index: 40;
   background: var(--surface-topbar);
-  backdrop-filter: blur(14px);
   border-top: 1px solid var(--color-border-subtle);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
-.mobile-nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; background: transparent; border: none; color: var(--color-muted-foreground); font-family: inherit; font-size: 11px; font-weight: 500; cursor: pointer; }
+.mobile-nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; min-width: 0; background: transparent; border: none; color: var(--color-muted-foreground); font-family: inherit; font-size: 10.5px; font-weight: 500; text-decoration: none; cursor: pointer; padding: 2px 0; }
 .mobile-nav-item.active { color: var(--color-accent-text); font-weight: 700; }
 
 /* Toasts */
@@ -1519,7 +1517,7 @@ a.btn { text-decoration: none; }
   .mobile-status-strip { display: flex; }
   .mobile-nav { display: grid; }
   .main-wrap { padding-bottom: 70px; }
-  .topbar { padding: 10px 14px; }
+  .topbar { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; }
   .content { padding: 14px; }
   .run-banner, .alert-banner { margin: 12px 14px 0; }
   .schedule-grid { grid-template-columns: 1fr; }
