@@ -174,8 +174,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			if raw, err := fs.ReadFile(distFS, "index.html"); err == nil {
+				if !bytes.Contains(raw, []byte("mp_unified.css")) {
+					raw = bytes.Replace(raw, []byte("</head>"), []byte("  <link rel=\"stylesheet\" href=\"/mp_unified.css\" />\n</head>"), 1)
+				}
 				if !bytes.Contains(raw, []byte("archiver_logs.js")) {
-					raw = bytes.Replace(raw, []byte("</body>"), []byte("  <script src=\"/archiver_logs.js\"></script>\n</body>"), 1)
+					raw = bytes.Replace(raw, []byte("</body>"), []byte("  <script src=\"/archiver_logs.js\"></script>\n  <script src=\"/mp_unified.js\"></script>\n</body>"), 1)
 				}
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.WriteHeader(http.StatusOK)

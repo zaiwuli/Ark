@@ -1,0 +1,367 @@
+/* Ark Unified Single-App MoviePilot Style Layer (#3D6FD5 Royal Blue) */
+
+/* 1. Unified Sidebar Grouping */
+.mp-nav-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  padding: 10px 12px 4px;
+  text-transform: uppercase;
+  user-select: none;
+}
+.mp-nav-group-label:first-child {
+  padding-top: 2px;
+}
+
+/* 2. Unified View Containers */
+.mp-u-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.mp-u-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mp-u-pill {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+.mp-u-pill:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.mp-u-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(61, 111, 213, 0.25);
+}
+.mp-u-search {
+  width: 240px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+.mp-u-search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mp-u-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 12px;
+}
+.mp-u-sec-head:first-child {
+  margin-top: 0;
+}
+.mp-u-sec-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mp-u-sec-desc {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.mp-u-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+
+/* 3. MoviePilot 3-Column Plugin Card Wall */
+.mp-u-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.mp-u-card {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  box-shadow: var(--shadow-sm);
+}
+.mp-u-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+.mp-u-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.mp-u-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+}
+.mp-u-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.mp-ic-blue   { background: linear-gradient(135deg, #3d6fd5, #2563eb); }
+.mp-ic-indigo { background: linear-gradient(135deg, #6366f1, #4f46e5); }
+.mp-ic-cyan   { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
+.mp-ic-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.mp-ic-rose   { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+.mp-ic-teal   { background: linear-gradient(135deg, #14b8a6, #0d9488); }
+.mp-ic-amber  { background: linear-gradient(135deg, #f59e0b, #d97706); }
+.mp-ic-pink   { background: linear-gradient(135deg, #ec4899, #db2777); }
+.mp-ic-orange { background: linear-gradient(135deg, #f97316, #ea580c); }
+.mp-ic-sky    { background: linear-gradient(135deg, #38bdf8, #0284c7); }
+.mp-ic-slate  { background: linear-gradient(135deg, #64748b, #475569); }
+.mp-ic-steel  { background: linear-gradient(135deg, #475569, #334155); }
+
+.mp-u-meta {
+  flex: 1;
+  min-width: 0;
+}
+.mp-u-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mp-u-name {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.mp-u-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.mp-u-badge.muted {
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+.mp-u-desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mp-u-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.mp-u-action {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 4. Unified Storage 115 Connection Strip */
+.mp-conn-strip {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 18px;
+  margin: 14px 18px 0;
+  border-radius: 13px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+body.mp-mode-storage .mp-conn-strip {
+  display: flex;
+}
+.mp-conn-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+.mp-conn-label {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* 5. Unified Archiver Frame Mode (Seamless Full-Bleed) */
+body.mp-mode-archiver #view-archiver,
+body.mp-mode-storage #view-archiver,
+body.mp-mode-plugin-frame #view-archiver {
+  display: flex !important;
+  flex-direction: column;
+  height: calc(100vh - 60px);
+  padding: 0 !important;
+}
+body.mp-mode-archiver .content,
+body.mp-mode-storage .content,
+body.mp-mode-plugin-frame .content {
+  padding: 0 !important;
+  max-width: none !important;
+}
+#view-archiver .archiver-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: calc(100vh - 64px);
+  border: none;
+  display: block;
+}
+body.mp-mode-storage #view-archiver .archiver-frame {
+  min-height: calc(100vh - 134px);
+}
+
+/* Plugin Frame Back Bar (only visible if user opens an Archiver plugin directly from Plugin Center) */
+.mp-plugin-backbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  background: var(--surface-solid);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+body.mp-mode-plugin-frame .mp-plugin-backbar {
+  display: flex;
+}
+
+/* 6. Centered Plugin Config Modal for Ark Native Panes */
+#mp-ark-dock {
+  display: none !important;
+}
+.mp-ark-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(3px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 900;
+}
+.mp-ark-modal-mask.open {
+  display: flex;
+}
+.mp-ark-modal {
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  width: 820px;
+  max-width: 100%;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.mp-ark-modal-head {
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mp-ark-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+.mp-ark-modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+.mp-ark-modal-body .sub-pane {
+  display: block !important;
+}
+.mp-ark-modal-body .panel {
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  background: transparent !important;
+}
+.mp-ark-modal-body .panel-header {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-top: 0 !important;
+}
+.mp-ark-modal-body .panel-body {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Maintenance View shows #set-status cleanly */
+#view-maintenance .sub-pane {
+  display: block !important;
+}
+
+@media (max-width: 1080px) {
+  .mp-u-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .mp-u-grid {
+    grid-template-columns: 1fr;
+  }
+  .mp-conn-strip {
+    margin: 10px 12px 0;
+  }
+}
