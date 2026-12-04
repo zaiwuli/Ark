@@ -1,9 +1,11 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"os/exec"
 	"regexp"
@@ -37,8 +39,8 @@ type Server struct {
 	pipeline      *pipeline.Service
 	notifier      *notify.Dispatcher
 	bark          *bark.Receiver
-	mux           *http.ServeMux
 	archiverProxy http.Handler
+	mux           *http.ServeMux
 }
 
 func NewServer(cfg config.Config, st *store.Store, mc *metrics.Collector, pipe *pipeline.Service, notifier *notify.Dispatcher, barkRecv *bark.Receiver) *Server {
@@ -49,8 +51,8 @@ func NewServer(cfg config.Config, st *store.Store, mc *metrics.Collector, pipe *
 		pipeline:      pipe,
 		notifier:      notifier,
 		bark:          barkRecv,
-		mux:           http.NewServeMux(),
 		archiverProxy: newArchiverProxy(cfg.ArchiverURL),
+		mux:           http.NewServeMux(),
 	}
 	s.registerRoutes()
 	return s
@@ -167,8 +169,22 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("/archiver/", s.archiverProxy)
 
 	// Embedded lightweight static Web UI
-	fileServer := http.FileServer(http.FS(web.DistFS()))
-	s.mux.Handle("/", fileServer)
+	distFS := web.DistFS()
+	fileServer := http.FileServer(http.FS(distFS))
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			if raw, err := fs.ReadFile(distFS, "index.html"); err == nil {
+				if !bytes.Contains(raw, []byte("archiver_logs.js")) {
+					raw = bytes.Replace(raw, []byte("</body>"), []byte("  <script src=\"/archiver_logs.js\"></script>\n</body>"), 1)
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(raw)
+				return
+			}
+		}
+		fileServer.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) securityMiddleware(next http.Handler) http.Handler {
@@ -254,10 +270,10 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	p := principalFrom(r.Context())
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"app":            "Ark",
-		"version":        config.Version,
-		"commit":         config.Commit,
-		"build_time":     config.BuildTime,
+		"app":              "Ark",
+		"version":          config.Version,
+		"commit":           config.Commit,
+		"build_time":       config.BuildTime,
 		"go_version":       runtime.Version(),
 		"uptime_seconds":   s.metrics.UptimeSeconds(),
 		"database_ready":   dbReady,
