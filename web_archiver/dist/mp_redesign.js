@@ -861,7 +861,27 @@
   // Observe fetch mutations to keep Plugin Wall & Storage Center fresh
   const origFetch = window.fetch.bind(window);
   window.fetch = async function mpFetch(input, init) {
-    const resp = await origFetch(input, init);
+    let nextInit = init;
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = (init && init.method) ? String(init.method).toUpperCase() : 'GET';
+      if (method === 'PUT' && /\/api\/v1\/rules(?:\?|$)/.test(url) && init && typeof init.body === 'string') {
+        const parsed = JSON.parse(init.body);
+        const extra = collectEditableBuiltinRules();
+        nextInit = Object.assign({}, init, { body: JSON.stringify(Object.assign({}, parsed, extra)) });
+      }
+    } catch {}
+    const resp = await origFetch(input, nextInit);
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = (init && init.method) ? String(init.method).toUpperCase() : 'GET';
+      if (resp.ok && method === 'GET' && /\/api\/v1\/rules(?:\?|$)/.test(url)) {
+        resp.clone().json().then((d) => {
+          const r = d && (d.rules || d.data || d);
+          if (r) populateEditableBuiltinRules(r);
+        }).catch(() => {});
+      }
+    } catch {}
     try {
       const url = typeof input === 'string' ? input : (input && input.url) || '';
       const method = (init && init.method) ? String(init.method).toUpperCase() : 'GET';
@@ -879,6 +899,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     relabelNavigation();
     mountPluginWall();
+    mountEditableBuiltinRules();
     mountStorageCenter();
     initModalEnhancements();
     refreshAllMetadata();
@@ -998,6 +1019,157 @@
         postParentMeta();
       }, 150);
     });
+  }
+
+
+  /* === Editable Built-in Rules UI (CleanOptions, FolderYearOverrides, MediaExtensions) === */
+  function appendYearOverrideRow(keyword = '', year = '') {
+    const list = $('mp-year-override-list');
+    if (!list) return;
+    const row = document.createElement('div');
+    row.className = 'mp-year-row';
+    row.innerHTML = `
+      <input type="text" class="input" data-yo-kw placeholder="目录名或路径关键词，如：2023合集" value="${esc(keyword)}" />
+      <input type="number" class="input" data-yo-yr min="1990" max="2099" placeholder="年份(如2023)" value="${esc(year ? String(year) : '')}" />
+      <button type="button" class="btn btn-ghost btn-xs" data-yo-del>移除</button>`;
+    row.querySelector('[data-yo-del]').addEventListener('click', () => row.remove());
+    list.appendChild(row);
+  }
+
+  function mountEditableBuiltinRules() {
+    const namingPane = $('rules-pane-naming');
+    if (namingPane && !$('mp-builtin-clean-box')) {
+      const box = document.createElement('div');
+      box.id = 'mp-builtin-clean-box';
+      box.className = 'mp-builtin-box';
+      box.innerHTML = `
+        <h4 class="mp-builtin-title">内置清洗规则与自定义正则</h4>
+        <div class="mp-check-grid">
+          <label class="mp-check-item"><input type="checkbox" id="mp-co-url" checked /> 清除开头网址前缀（如 www.xxx.com@）</label>
+          <label class="mp-check-item"><input type="checkbox" id="mp-co-emoji" checked /> 清除 Emoji 与装饰符号</label>
+          <label class="mp-check-item"><input type="checkbox" id="mp-co-today" checked /> 清除【今日X月X日】时间标记</label>
+          <label class="mp-check-item"><input type="checkbox" id="mp-co-index" checked /> 清除末尾 (1) / _1 重复序号</label>
+          <label class="mp-check-item"><input type="checkbox" id="mp-co-meaningless" checked /> 过滤无意义文件名（img_ / video / 纯数字）</label>
+        </div>
+        <div class="field">
+          <label class="field-label" for="mp-co-datefmt">输出文件名日期前缀格式</label>
+          <select class="select" id="mp-co-datefmt">
+            <option value="auto">自动（完整日期优先：YYYY-MM-DD / YYYY-MM / YYYY）</option>
+            <option value="ym">仅年月（YYYY-MM）</option>
+            <option value="year">仅年份（YYYY）</option>
+            <option value="none">不添加日期前缀</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="mp-co-regexes">自定义清洗正则（每行一条，留空则不启用）</label>
+          <textarea class="textarea" id="mp-co-regexes" rows="3" placeholder="例如：\[.*?推广.*?\]"></textarea>
+          <div class="field-hint">使用标准正则匹配并清除文件名中的自定义噪声片段，无效正则会自动跳过。</div>
+        </div>
+      `;
+      namingPane.appendChild(box);
+
+      const yearBox = document.createElement('div');
+      yearBox.id = 'mp-year-override-box';
+      yearBox.className = 'mp-builtin-box';
+      yearBox.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <h4 class="mp-builtin-title">指定文件夹固定年份</h4>
+          <button type="button" class="btn btn-secondary btn-xs" id="mp-btn-add-year-override">+ 添加年份指定</button>
+        </div>
+        <div class="field-hint">当文件路径包含指定关键词时，强制使用该年份进行归档和命名（优先于文件名自动识别）。</div>
+        <div id="mp-year-override-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      `;
+      namingPane.appendChild(yearBox);
+      $('mp-btn-add-year-override').addEventListener('click', () => appendYearOverrideRow('', '2025'));
+    }
+
+    const junkPane = $('rules-pane-junk');
+    if (junkPane && !$('mp-media-exts-box')) {
+      const mBox = document.createElement('div');
+      mBox.id = 'mp-media-exts-box';
+      mBox.className = 'mp-builtin-box';
+      mBox.innerHTML = `
+        <h4 class="mp-builtin-title">内置媒体与压缩包扩展名（逗号分隔）</h4>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="mp-me-video">视频扩展名</label>
+            <input type="text" class="input" id="mp-me-video" value=".mp4, .mkv, .avi, .mov, .wmv, .flv, .ts, .m4v, .rmvb, .webm, .mpg, .mpeg" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="mp-me-image">图片扩展名</label>
+            <input type="text" class="input" id="mp-me-image" value=".jpg, .jpeg, .png, .webp, .gif, .bmp, .heic" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="mp-me-audio">音频扩展名</label>
+            <input type="text" class="input" id="mp-me-audio" value=".mp3, .flac, .wav, .aac, .m4a, .ogg" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="mp-me-archive">压缩包扩展名</label>
+            <input type="text" class="input" id="mp-me-archive" value=".zip, .rar, .7z, .tar, .gz, .001" />
+          </div>
+        </div>
+      `;
+      junkPane.appendChild(mBox);
+    }
+  }
+
+  function populateEditableBuiltinRules(rules) {
+    if (!rules || typeof rules !== 'object') return;
+    mountEditableBuiltinRules();
+    const co = rules.clean_options || {};
+    if ($('mp-co-url')) $('mp-co-url').checked = co.strip_url_prefix !== false;
+    if ($('mp-co-emoji')) $('mp-co-emoji').checked = co.strip_emoji !== false;
+    if ($('mp-co-today')) $('mp-co-today').checked = co.strip_today_marker !== false;
+    if ($('mp-co-index')) $('mp-co-index').checked = co.strip_trailing_index !== false;
+    if ($('mp-co-meaningless')) $('mp-co-meaningless').checked = co.strip_meaningless !== false;
+    if ($('mp-co-datefmt')) $('mp-co-datefmt').value = co.date_prefix_format || 'auto';
+    if ($('mp-co-regexes')) $('mp-co-regexes').value = Array.isArray(co.custom_strip_regexes) ? co.custom_strip_regexes.join('\n') : '';
+
+    const yList = $('mp-year-override-list');
+    if (yList) {
+      yList.innerHTML = '';
+      (rules.folder_year_overrides || []).forEach((ov) => appendYearOverrideRow(ov.keyword || '', ov.year || ''));
+    }
+
+    const me = rules.media_extensions || {};
+    if ($('mp-me-video') && Array.isArray(me.video) && me.video.length) $('mp-me-video').value = me.video.join(', ');
+    if ($('mp-me-image') && Array.isArray(me.image) && me.image.length) $('mp-me-image').value = me.image.join(', ');
+    if ($('mp-me-audio') && Array.isArray(me.audio) && me.audio.length) $('mp-me-audio').value = me.audio.join(', ');
+    if ($('mp-me-archive') && Array.isArray(me.archive) && me.archive.length) $('mp-me-archive').value = me.archive.join(', ');
+  }
+
+  function collectEditableBuiltinRules() {
+    const parseExts = (id) => {
+      const el = $(id);
+      if (!el) return [];
+      return String(el.value || '').split(/[\r\n,，]+/).map((s) => s.trim()).filter(Boolean);
+    };
+    const regexEl = $('mp-co-regexes');
+    const regexes = regexEl ? String(regexEl.value || '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean) : [];
+    const overrides = [];
+    document.querySelectorAll('#mp-year-override-list .mp-year-row').forEach((row) => {
+      const kw = (row.querySelector('[data-yo-kw]')?.value || '').trim();
+      const yr = parseInt(row.querySelector('[data-yo-yr]')?.value || '', 10);
+      if (kw && yr >= 1990 && yr <= 2099) overrides.push({ keyword: kw, year: yr });
+    });
+    return {
+      clean_options: {
+        strip_url_prefix: $('mp-co-url') ? $('mp-co-url').checked : true,
+        strip_emoji: $('mp-co-emoji') ? $('mp-co-emoji').checked : true,
+        strip_today_marker: $('mp-co-today') ? $('mp-co-today').checked : true,
+        strip_trailing_index: $('mp-co-index') ? $('mp-co-index').checked : true,
+        strip_meaningless: $('mp-co-meaningless') ? $('mp-co-meaningless').checked : true,
+        date_prefix_format: $('mp-co-datefmt') ? $('mp-co-datefmt').value : 'auto',
+        custom_strip_regexes: regexes,
+      },
+      folder_year_overrides: overrides,
+      media_extensions: {
+        video: parseExts('mp-me-video'),
+        image: parseExts('mp-me-image'),
+        audio: parseExts('mp-me-audio'),
+        archive: parseExts('mp-me-archive'),
+      },
+    };
   }
 
 })();
