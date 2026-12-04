@@ -1,3 +1,56 @@
+/* 0. Unified Royal-Blue Accent Theme (#3D6FD5 — Light & Dark) */
+:root,
+[data-theme="dark"] {
+  --color-accent: #4F80E8;
+  --color-accent-hover: #3D6FD5;
+  --color-on-accent: #FFFFFF;
+  --color-accent-text: #93B8FF;
+  --color-accent-bg: rgba(79, 128, 232, 0.16);
+  --bg-glow-1: rgba(61, 111, 213, 0.08);
+}
+[data-theme="light"] {
+  --color-accent: #3D6FD5;
+  --color-accent-hover: #305EC0;
+  --color-on-accent: #FFFFFF;
+  --color-accent-text: #2D5BC0;
+  --color-accent-bg: rgba(61, 111, 213, 0.11);
+  --surface-batch: #EEF4FF;
+  --bg-glow-1: rgba(61, 111, 213, 0.05);
+}
+.nav-item.active {
+  background: var(--color-accent) !important;
+  border-color: var(--color-accent) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(61, 111, 213, 0.28);
+}
+.nav-item.active:hover {
+  background: var(--color-accent-hover) !important;
+  color: #FFFFFF !important;
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--color-accent) !important;
+  box-shadow: 0 0 0 3px rgba(61, 111, 213, 0.20) !important;
+}
+.progress-fill {
+  background: linear-gradient(90deg, #3D6FD5, #60A5FA) !important;
+}
+.sub-tab.active,
+.reason-tab.active,
+.phase-chip.done,
+.batch-bar,
+.preview-strip,
+.confirm-box.safe,
+.badge-ok,
+.sel-chip-input:checked + .sel-chip-body {
+  border-color: rgba(61, 111, 213, 0.40) !important;
+}
+.sel-chip-input:checked + .sel-chip-body .chip-badge {
+  background: rgba(61, 111, 213, 0.16) !important;
+}
+
 /* Ark Archiver — MoviePilot (Vuetify 3) Inspired Clean Card & Plugin Console */
 
 /* 1. Global Form Safety, Clean Proportions & Top-Aligned Grids */
