@@ -324,7 +324,7 @@
     if (key === 'folding') {
       const on = Boolean(cachedDateCfg && cachedDateCfg.auto_enabled);
       const mode = cachedDateCfg && cachedDateCfg.retention_mode === 'days'
-        ? `保留近 ${cachedDateCfg.retention_days || 14} 天`
+        ? `保留近 ${(cachedDateCfg.retention_days != null ? cachedDateCfg.retention_days : 14)} 天`
         : '保留当月';
       return {
         badge: on ? '自动开启' : '仅手动',
@@ -653,7 +653,7 @@
     if (sysGrid) {
       sysGrid.innerHTML = sysDirs.length
         ? sysDirs.map((t) => renderDirCard(t, false)).join('')
-        : '<div class="text-muted text-xs">尚未初始化 115 云根目录，请在主站「系统设置 → 115 与云目录」中一键初始化。</div>';
+        : '<div class="text-muted text-xs">尚未初始化 115 云根目录，请在主站「插件中心 → 115 网盘连接」中一键初始化。</div>';
     }
 
     document.querySelectorAll('[data-mp-set-def]').forEach((btn) => {
@@ -952,6 +952,8 @@
     mountEditableBuiltinRules();
     organizeSplitPluginPanes();
     mountRegexPluginPane();
+    mountLiveRegexTester();
+    wireUnifiedJumpsAndLiveSearch();
     if (isUnifiedEmbed && window.parent !== window) { try { window.parent.postMessage({ type: 'ark-unified-ready' }, window.location.origin); } catch {} }
     mountUnifiedWorkbenchBar();
     mountStorageCenter();
@@ -1020,6 +1022,14 @@
           summary: foot ? foot.textContent.trim() : ''
         };
       });
+      const defCid = defaultOutCID();
+      const defName = targetNameByCID(defCid) || (defCid ? `CID: ${defCid}` : '未设置（原地整理）');
+      const idxCnt = (cachedIndexStats && cachedIndexStats.indexed_count) || 0;
+      pluginsMeta.storage = {
+        badge: defCid ? '已设默认库' : '原地整理',
+        muted: !defCid,
+        summary: `${defName} · SHA1 索引 ${idxCnt}`,
+      };
       window.parent.postMessage({ type: 'ark-unified-meta', pendingCount, plugins: pluginsMeta }, window.location.origin);
     } catch {}
   }
@@ -1059,6 +1069,7 @@
           fold_run: 'btn-ark-da-run',
         };
         if (d.action === 'restore_default_regex') {
+          if (!window.confirm('确定恢复为 4 条默认正则吗？当前未保存或自定义的正则将被替换。')) return;
           renderRegexRulesList(DEFAULT_REGEX_RULES);
           toast('已恢复 4 条默认正则，点击「保存规则」生效');
           return;
@@ -1500,6 +1511,119 @@
         notifyParentBack();
       }
     }, { passive: true });
+  }
+
+
+  /* === V5 UX Polish: Live Regex Tester, Unified Workbench Jumps, Debounced Search, Plain Chinese Toasts === */
+  function mountLiveRegexTester() {
+    const rxPane = $('mp-pane-regex-rules');
+    if (!rxPane || $('mp-rx-tester')) return;
+    const box = document.createElement('div');
+    box.id = 'mp-rx-tester';
+    box.className = 'mp-rx-tester';
+    box.innerHTML = `
+      <div class="field">
+        <label class="field-label" for="mp-rx-test-in">正则清洗实时试跑（输入测试文件名，实时预览生效结果）</label>
+        <input type="text" class="input" id="mp-rx-test-in" value="www.98t.la@【今日3月15日】2025-05-01测试视频(1).mp4" placeholder="粘贴一个文件名试试..." />
+      </div>
+      <div class="mp-rx-test-out" id="mp-rx-test-out"></div>
+    `;
+    rxPane.appendChild(box);
+
+    const runPreview = () => {
+      const raw = ($('mp-rx-test-in')?.value || '').trim();
+      const outEl = $('mp-rx-test-out');
+      if (!outEl) return;
+      if (!raw) { outEl.textContent = '请输入样例文件名查看清洗效果'; return; }
+      const dotIdx = raw.lastIndexOf('.');
+      let stem = dotIdx > 0 ? raw.slice(0, dotIdx) : raw;
+      const ext = dotIdx > 0 ? raw.slice(dotIdx) : '';
+      const rules = collectRegexRulesList();
+      const errs = [];
+      rules.forEach((r) => {
+        if (!r.enabled || !r.pattern) return;
+        try {
+          let pat = r.pattern;
+          let flags = 'g';
+          if (pat.startsWith('(?i)')) { pat = pat.slice(4); flags = 'gi'; }
+          const re = new RegExp(pat, flags);
+          if (r.mode === 'meaningless') {
+            if (re.test(stem.trim())) stem = '（判定为无意义主名 → 改用日期/外层目录名）';
+          } else {
+            stem = stem.replace(re, '').trim();
+          }
+        } catch (err) {
+          errs.push(`${r.name}: 语法不兼容预览`);
+        }
+      });
+      outEl.textContent = `清洗结果：${stem}${ext}` + (errs.length ? `  [提示: ${errs.join('; ')}]` : '');
+    };
+    $('mp-rx-test-in').addEventListener('input', runPreview);
+    rxPane.addEventListener('input', runPreview);
+    rxPane.addEventListener('change', runPreview);
+    rxPane.addEventListener('click', () => window.setTimeout(runPreview, 40));
+    runPreview();
+  }
+
+  function wireUnifiedJumpsAndLiveSearch() {
+    if (isUnifiedEmbed) {
+      // 1. Intercept 配置分类 & AI 提示词/导入 so they open in unified Plugin Center instead of breaking frame
+      const catBtn = $('btn-ov-manage-cats');
+      if (catBtn) {
+        catBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          try { window.parent.postMessage({ type: 'ark-unified-goto-plugin', plugin: 'categories' }, window.location.origin); } catch {}
+        }, true);
+      }
+      const aiBtn = $('btn-review-goto-ai');
+      if (aiBtn) {
+        aiBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          try { window.parent.postMessage({ type: 'ark-unified-goto-plugin', plugin: 'ai' }, window.location.origin); } catch {}
+        }, true);
+      }
+      // 2. Intercept 定时归档「查看最近方案」so it closes plugin overlay and jumps to Workbench Overview
+      document.addEventListener('click', (e) => {
+        const sp = e.target.closest('[data-sched-plan]');
+        if (!sp) return;
+        closePluginModal();
+        window.setTimeout(() => {
+          try { window.parent.postMessage({ type: 'ark-unified-goto-workbench', tab: 'overview' }, window.location.origin); } catch {}
+        }, 50);
+      }, true);
+    }
+
+    // 3. Debounced live search on #review-q and #overview-q (no Enter required on mobile!)
+    [['review-q', 'btn-review-refresh'], ['overview-q', 'btn-ov-refresh']].forEach(([inId, btnId]) => {
+      const inp = $(inId);
+      if (!inp || inp.dataset.mpLiveSearch) return;
+      inp.dataset.mpLiveSearch = '1';
+      let timer = null;
+      inp.addEventListener('input', () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          const btn = $(btnId);
+          if (btn) btn.click();
+        }, 380);
+      });
+    });
+
+    // 4. Translate leftover English decision codes in toasts (approve/skip/trash -> Chinese)
+    const toastBox = $('toast-container');
+    if (toastBox && typeof MutationObserver !== 'undefined') {
+      const zhMap = { approve: '已确认', skip: '已跳过', trash: '直删回收站', move_delete: '移入待删除', reset: '已重置' };
+      new MutationObserver((muts) => {
+        muts.forEach((m) => m.addedNodes.forEach((n) => {
+          if (n.nodeType === 1 && n.textContent) {
+            let t = n.textContent;
+            Object.keys(zhMap).forEach((k) => { t = t.replace(new RegExp(`：${k}\\b`, 'g'), `：${zhMap[k]}`); });
+            if (t !== n.textContent) n.textContent = t;
+          }
+        }));
+      }).observe(toastBox, { childList: true });
+    }
   }
 
 })();
