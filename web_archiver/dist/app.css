@@ -1546,3 +1546,56 @@ a.btn { text-decoration: none; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Embedded Mode (inside Ark main shell iframe) */
+.embed-subtabs {
+  display: none;
+}
+html.is-embedded .sidebar,
+html.is-embedded .mobile-nav,
+html.is-embedded .mobile-brand-logo,
+html.is-embedded #btn-theme-toggle {
+  display: none !important;
+}
+html.is-embedded .shell {
+  grid-template-columns: 1fr;
+}
+html.is-embedded .topbar {
+  padding-top: 12px;
+}
+html.is-embedded .embed-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated, var(--surface));
+  scrollbar-width: none;
+}
+html.is-embedded .embed-subtabs::-webkit-scrollbar {
+  display: none;
+}
+html.is-embedded .embed-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+html.is-embedded .embed-subtab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+html.is-embedded .embed-subtab .nav-badge {
+  margin-left: 2px;
+}

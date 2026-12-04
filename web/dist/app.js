@@ -11,12 +11,14 @@ const state = {
   schedulerPaused: false,
   selectedFile: null,
   timer: null,
+  archiverLoaded: false,
 };
 
 const TAB_TITLES = {
   tasks: '任务中心',
   import: '离线导入',
   sources: '来源与规则',
+  archiver: '整理与归档中心',
   logs: '工作日志',
   settings: '系统设置',
 };
@@ -186,20 +188,13 @@ const fmtUptime = (sec) => {
   return `${s} 秒`;
 };
 
-/* Theme & Dynamic iOS Status Bar Theme Color + Cross-App Sync */
-function getArchiverUrl(theme) {
-  const curPort = parseInt(window.location.port, 10);
-  const targetPort = Number.isFinite(curPort) && curPort > 0 ? (curPort + 1) : 5657;
-  const resolved = theme === 'light' ? 'light' : 'dark';
-  return `${window.location.protocol}//${window.location.hostname}:${targetPort}/?theme=${encodeURIComponent(resolved)}`;
-}
-function syncArchiverLinks(theme) {
-  const resolved = theme || document.documentElement.getAttribute('data-theme') || 'dark';
-  const href = getArchiverUrl(resolved);
-  ['nav-archiver-link', 'mobile-archiver-link'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.href = href;
-  });
+/* Theme & Dynamic iOS Status Bar Theme Color + Embedded Archiver Sync */
+function postArchiverMessage(payload) {
+  const frame = document.getElementById('archiver-frame');
+  if (!frame || !frame.contentWindow || !state.archiverLoaded) return;
+  try {
+    frame.contentWindow.postMessage(payload, window.location.origin);
+  } catch {}
 }
 function initTheme() {
   let theme = '';
@@ -226,7 +221,7 @@ function applyTheme(theme) {
   if (label) label.textContent = resolved === 'dark' ? '浅色' : '深色';
   const meta = document.getElementById('meta-theme-color');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#ffffff');
-  syncArchiverLinks(resolved);
+  postArchiverMessage({ type: 'ark-theme', theme: resolved });
 }
 function toggleTheme() {
   applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark');
@@ -254,12 +249,24 @@ function hideAlert(id) {
 /* Primary & Secondary Navigation */
 function switchTab(tab) {
   state.tab = tab;
+  document.body.classList.toggle('tab-archiver', tab === 'archiver');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tab));
   document.querySelectorAll('.nav-item, .m-tab').forEach((n) => n.classList.toggle('active', n.dataset.tab === tab));
   document.getElementById('page-title').textContent = TAB_TITLES[tab] || '方舟';
 
   if (tab === 'tasks') loadPipelines();
   if (tab === 'sources') { loadSources(); loadArchiveRule(); }
+  if (tab === 'archiver') {
+    const theme = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light' ? 'light' : 'dark';
+    const frame = document.getElementById('archiver-frame');
+    if (frame && !state.archiverLoaded) {
+      state.archiverLoaded = true;
+      frame.src = `/archiver/?embed=1&theme=${encodeURIComponent(theme)}`;
+    } else {
+      postArchiverMessage({ type: 'ark-theme', theme });
+      postArchiverMessage({ type: 'ark-archiver-activate' });
+    }
+  }
   if (tab === 'logs') loadLogs();
   if (tab === 'settings') { loadP115(); loadTelegram(); loadWebhook(); loadPasswords(); loadTokens(); refreshTelemetry(true); }
 }
@@ -1290,10 +1297,11 @@ async function copyText(id) {
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
-  syncArchiverLinks();
-  ['nav-archiver-link', 'mobile-archiver-link'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('click', () => syncArchiverLinks());
+  window.addEventListener('message', (e) => {
+    if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'ark-navigate' && typeof e.data.tab === 'string' && TAB_TITLES[e.data.tab]) {
+      switchTab(e.data.tab);
+    }
   });
   const fi = document.getElementById('imp-file');
   fi.addEventListener('change', () => setSelectedFile(fi.files[0]));
@@ -1312,6 +1320,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   refreshTelemetry(true);
   loadPipelines();
+  try {
+    const initTab = new URLSearchParams(window.location.search).get('tab');
+    if (initTab && TAB_TITLES[initTab]) {
+      switchTab(initTab);
+    }
+  } catch {}
   state.timer = setInterval(() => {
     refreshTelemetry();
     if (state.tab === 'tasks' && state.polling && !document.hidden) loadPipelines();

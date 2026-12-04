@@ -184,7 +184,16 @@
   }
 
   /* ==================== Theme (Light / Dark) + Cross-App Sync ==================== */
+  const BASE_PATH = window.location.pathname.startsWith('/archiver') ? '/archiver' : '';
+  function apiUrl(path) {
+    return `${BASE_PATH}${path}`;
+  }
+
   function getArkUrl(theme) {
+    const resolved = theme === 'light' ? 'light' : 'dark';
+    if (BASE_PATH === '/archiver') {
+      return `/?theme=${encodeURIComponent(resolved)}`;
+    }
     let port = '';
     if (state.status && state.status.ark_base_url) {
       try {
@@ -269,7 +278,7 @@
       headers['Content-Type'] = 'application/json; charset=utf-8';
       body = JSON.stringify(body);
     }
-    const resp = await fetch(path, {
+    const resp = await fetch(apiUrl(path), {
       method: options.method || 'GET',
       headers,
       body,
@@ -378,7 +387,7 @@
     state.activeTab = tab;
     $('page-title').textContent = TAB_TITLES[tab] || '整理与归档中心';
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
-    document.querySelectorAll('.nav-item, .mobile-nav-item').forEach((btn) => {
+    document.querySelectorAll('.nav-item, .mobile-nav-item, .embed-subtab').forEach((btn) => {
       const active = btn.dataset.tab === tab;
       btn.classList.toggle('active', active);
       if (active) btn.setAttribute('aria-current', 'page');
@@ -805,6 +814,11 @@
     const navBadge = $('nav-review-badge');
     navBadge.textContent = String(pending);
     navBadge.classList.toggle('hidden', pending <= 0);
+    const embedBadge = $('embed-review-badge');
+    if (embedBadge) {
+      embedBadge.textContent = String(pending);
+      embedBadge.classList.toggle('hidden', pending <= 0);
+    }
 
     const rc = (p && p.review_reason_counts) || {};
     const tabsWrap = $('review-reason-tabs');
@@ -2233,7 +2247,7 @@
     $('btn-theme-toggle').addEventListener('click', toggleTheme);
 
     // Navigation tabs & cross-app Ark link sync
-    document.querySelectorAll('.nav-item[data-tab], .mobile-nav-item[data-tab]').forEach((btn) => {
+    document.querySelectorAll('.nav-item[data-tab], .mobile-nav-item[data-tab], .embed-subtab[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
     ['nav-ark-link', 'mobile-ark-link'].forEach((id) => {
@@ -2775,6 +2789,16 @@
 
   async function boot() {
     initTheme();
+    if (document.documentElement.classList.contains('is-embedded')) {
+      window.addEventListener('message', (e) => {
+        if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+        if (e.data.type === 'ark-theme' && (e.data.theme === 'light' || e.data.theme === 'dark')) {
+          applyTheme(e.data.theme);
+        } else if (e.data.type === 'ark-archiver-activate') {
+          loadStatus();
+        }
+      });
+    }
     bindEvents();
     await initData();
     state.statusTimer = window.setInterval(() => {

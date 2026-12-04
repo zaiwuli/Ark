@@ -4,19 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>方舟 · 整理与归档中心</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="方舟" />
   <meta id="meta-theme-color" name="theme-color" content="#0F172A" />
-  <link rel="stylesheet" href="/app.css" />
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1' || window.self !== window.top) {
+          document.documentElement.classList.add('is-embedded');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="app.css" />
 </head>
 <body>
   <div class="shell">
     <!-- Desktop Left Sidebar -->
     <aside class="sidebar" aria-label="主导航">
       <div class="brand">
-        <img class="brand-logo" src="/favicon.svg" alt="方舟归档中心图标" width="36" height="36" />
+        <img class="brand-logo" src="favicon.svg" alt="方舟归档中心图标" width="36" height="36" />
         <div class="brand-meta">
           <div class="brand-title">整理与归档中心</div>
           <div id="brand-ver" class="brand-sub">Ark Archiver</div>
@@ -123,6 +133,17 @@
           </button>
         </div>
       </header>
+
+      <nav class="embed-subtabs" aria-label="归档中心子页面">
+        <button type="button" class="embed-subtab active" data-tab="review" aria-current="page">
+          <span>人工确认</span>
+          <span id="embed-review-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button type="button" class="embed-subtab" data-tab="overview"><span>计划总览</span></button>
+        <button type="button" class="embed-subtab" data-tab="runs"><span>执行记录</span></button>
+        <button type="button" class="embed-subtab" data-tab="schedules"><span>定时任务</span></button>
+        <button type="button" class="embed-subtab" data-tab="rules"><span>规则设置</span></button>
+      </nav>
 
       <!-- Active Run Live Banner -->
       <section id="active-run-banner" class="run-banner hidden" aria-live="polite">
@@ -1259,6 +1280,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
