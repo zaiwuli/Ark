@@ -37,7 +37,7 @@
     { id: 'storage', cat: 'storage', kind: 'archiver_storage', name: '默认成品库与目录', color: 'mp-ic-indigo', desc: '集中管理全局默认成品输出目录、SHA1 索引同步、我的常用目录与系统目录。', defaultStatus: '目录中心', defaultSummary: '默认输出库与常用目录' },
     // 2. 采集与解压 (3)
     { id: 'sources', cat: 'ingest', kind: 'ark', paneId: 'src-list-pane', loader: 'loadSources', name: '监控来源管理', color: 'mp-ic-cyan', desc: '管理 115 监控目录与本地触发源，发现新文件自动进入解压与整理流水线。', defaultStatus: '点击查看', defaultSummary: '云端 / 本地监控源' },
-    { id: 'unpack', cat: 'ingest', kind: 'ark', paneId: 'archive-rule-pane', loader: 'loadArchiveRule', name: '解压与归档规则', color: 'mp-ic-indigo', desc: '配置 7z 分卷解压策略、单视频直搬、原包留存及异常文件隔离方式。', defaultStatus: '核心引擎', defaultSummary: '解压后归档策略' },
+    { id: 'unpack', cat: 'ingest', kind: 'ark', paneId: 'archive-rule-pane', loader: 'loadArchiveRule', name: '解压与归档规则', color: 'mp-ic-indigo', desc: '配置解压完成后的原包处理方式以及云端解压失败时的回退策略。', defaultStatus: '核心引擎', defaultSummary: '解压后归档策略' },
     { id: 'passwords', cat: 'ingest', kind: 'ark', paneId: 'set-pwds', loader: 'loadPasswords', name: '压缩包密码本', color: 'mp-ic-orange', desc: '维护常用解压密码候选列表，遇到加密分卷包时自动按序尝试解压。', defaultStatus: '密码库', defaultSummary: '自动尝试候选密码' },
     // 3. 整理与归档 (8 — cleanly split single-purpose plugins)
     { id: 'categories', cat: 'archive', kind: 'archiver', pluginKey: 'categories', name: '分类与归档规则', color: 'mp-ic-blue', desc: '配置媒体分类关键词、目标子目录结构、优先级与默认动作。', defaultStatus: '规则引擎', defaultSummary: '分类目录与关键词' },
@@ -215,6 +215,7 @@
         pluginCatFilter = btn.dataset.cat;
         $('mp-u-pills').querySelectorAll('.mp-u-pill').forEach((b) => b.classList.toggle('active', b === btn));
         renderUnifiedPlugins();
+    mountUXPolish();
       });
       $('mp-u-search').addEventListener('input', (e) => {
         pluginSearchQuery = e.target.value || '';
@@ -320,6 +321,10 @@
         return { text: `已存 ${cnt} 条`, muted: false };
       }
     }
+    if (p.kind === 'archiver_storage' && archiverPluginMeta.storage) {
+      const m = archiverPluginMeta.storage;
+      return { text: m.badge || p.defaultStatus, muted: !!m.muted, summary: m.summary || p.defaultSummary };
+    }
     if (p.kind === 'archiver' && archiverPluginMeta[p.pluginKey]) {
       const m = archiverPluginMeta[p.pluginKey];
       return { text: m.badge || p.defaultStatus, muted: !!m.muted, summary: m.summary || p.defaultSummary };
@@ -412,6 +417,7 @@
 
   function unifiedSwitchTab(utab) {
     currentUnifiedTab = utab;
+    if (typeof window.__arkSyncTab === 'function') { try { window.__arkSyncTab(utab); } catch {} }
     inPluginSubpage = false;
     if (window.location.hash.startsWith('#plugin/')) {
       try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
@@ -446,6 +452,7 @@
     if (utab === 'maintenance') {
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-maintenance'));
       if (typeof window.refreshTelemetry === 'function') { try { window.refreshTelemetry(true); } catch {} }
+      if (typeof window.loadMaintenance === 'function') { try { window.loadMaintenance(); } catch {} }
       return;
     }
 
@@ -472,6 +479,14 @@
       flushPendingFrameMessages();
     } else if (data.type === 'ark-unified-back' || data.type === 'ark-unified-plugin-closed') {
       returnFromPluginPage(false);
+    } else if (data.type === 'ark-unified-goto-plugin' && data.plugin) {
+      const targetP = UNIFIED_PLUGINS.find((x) => x.pluginKey === data.plugin || x.id === data.plugin);
+      if (targetP) openArchiverPluginView(targetP);
+    } else if (data.type === 'ark-unified-goto-workbench') {
+      unifiedSwitchTab('workbench');
+      if (data.tab) {
+        window.setTimeout(() => sendToArchiver({ type: 'ark-unified-nav', tab: data.tab, mode: 'workbench' }), 80);
+      }
     } else if (data.type === 'ark-unified-meta') {
       if (typeof data.pendingCount === 'number') {
         const badge = $('mp-nav-review-count');
@@ -674,5 +689,97 @@
   window.openSettingsStatus = function () {
     unifiedSwitchTab('maintenance');
   };
+
+
+  /* === UX Polish Enhancements (Mobile Logs Entry, Offline Quick Jump, 115 Onboarding, Copy Fixes) === */
+  function mountUXPolish() {
+    // 1. Mobile Topbar Logs quick button
+    const topRight = document.querySelector('.topbar-right');
+    if (topRight && !$('mp-mobile-logs-btn')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'mp-mobile-logs-btn';
+      btn.className = 'btn btn-secondary btn-sm mp-mobile-logs-btn';
+      btn.textContent = '日志';
+      btn.addEventListener('click', () => unifiedSwitchTab('logs'));
+      topRight.insertBefore(btn, topRight.firstChild);
+    }
+
+    // 2. Maintenance <-> Logs quick switcher inside #view-maintenance
+    const mntView = $('view-maintenance');
+    if (mntView && !$('mp-mnt-tabs')) {
+      const tabs = document.createElement('div');
+      tabs.id = 'mp-mnt-tabs';
+      tabs.className = 'mp-mnt-tabs';
+      tabs.innerHTML = `
+        <button type="button" class="mp-mnt-tab active" data-mt="maintenance">系统维护与状态</button>
+        <button type="button" class="mp-mnt-tab" data-mt="logs">运行日志</button>
+      `;
+      mntView.insertBefore(tabs, mntView.firstChild);
+      tabs.querySelectorAll('[data-mt]').forEach((b) => {
+        b.addEventListener('click', () => unifiedSwitchTab(b.dataset.mt));
+      });
+    }
+
+    // 3. Offline Import -> Quick Jump to Task Center button
+    const impView = $('view-import');
+    if (impView && !$('mp-import-goto-tasks')) {
+      const submitBtn = impView.querySelector('button[onclick*="submitImport"], button.btn-primary');
+      if (submitBtn && submitBtn.parentElement) {
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.id = 'mp-import-goto-tasks';
+        jump.className = 'btn btn-secondary';
+        jump.textContent = '去任务中心查看进度 →';
+        jump.addEventListener('click', () => unifiedSwitchTab('tasks'));
+        submitBtn.parentElement.appendChild(jump);
+      }
+    }
+
+    // 4. Fix stale path wording in #set-tokens & #p115-root hint
+    const tokPane = $('set-tokens');
+    if (tokPane) {
+      tokPane.querySelectorAll('.field-help, p, li').forEach((el) => {
+        if (el.textContent.includes('来源与规则')) {
+          el.textContent = el.textContent.replace(/来源与规则/g, '插件中心 → 监控来源管理');
+        }
+      });
+    }
+    const p115Root = $('p115-root');
+    if (p115Root) {
+      p115Root.placeholder = '填云端目录 CID（填 0 表示 115 网盘根目录）';
+    }
+
+    // 5. 115 First-Time Onboarding Banner in #view-tasks when not connected
+    const p115Status = $('p115-status');
+    const tasksView = $('view-tasks');
+    if (p115Status && tasksView && typeof MutationObserver !== 'undefined') {
+      const checkOnboard = () => {
+        const txt = p115Status.textContent || '';
+        const notReady = txt.includes('未配置') || txt.includes('未连接') || txt.includes('失效');
+        let banner = $('mp-onboard-banner');
+        if (notReady) {
+          if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'mp-onboard-banner';
+            banner.className = 'mp-onboard-banner';
+            banner.innerHTML = `
+              <span><strong>首次使用引导：</strong>尚未连接 115 网盘，配置 Cookie 与云根目录后即可开启自动离线与整理。</span>
+              <button type="button" class="btn btn-primary btn-sm" id="mp-onboard-go">去配置 115 网盘连接 →</button>
+            `;
+            tasksView.insertBefore(banner, tasksView.firstChild);
+            $('mp-onboard-go').addEventListener('click', () => {
+              const p = UNIFIED_PLUGINS.find((x) => x.id === 'cloud115');
+              if (p) openArkPluginPage(p.name, p.paneId, p.loader);
+            });
+          }
+        } else if (banner) {
+          banner.remove();
+        }
+      };
+      new MutationObserver(checkOnboard).observe(p115Status, { childList: true, subtree: true, characterData: true });
+      if (typeof window.loadP115 === 'function') { try { window.loadP115(); } catch {} }
+    }
+  }
 
 })();
