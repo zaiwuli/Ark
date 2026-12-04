@@ -307,14 +307,61 @@ type AISuggestion struct {
 	GeneratedAt   int64   `json:"generated_at"`
 }
 
+type RegexRule struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Pattern     string `json:"pattern"`
+	Mode        string `json:"mode,omitempty"` // strip | meaningless
+	Enabled     bool   `json:"enabled"`
+	Description string `json:"description,omitempty"`
+}
+
+func DefaultRegexRules() []RegexRule {
+	return []RegexRule{
+		{
+			ID:          "builtin_url_prefix",
+			Name:        "清除开头网址前缀",
+			Pattern:     `(?i)^(?:\[[^\]]*url[^\]]*\]\s*|https?://[^\s/]+[/\s@_-]*|(?:www\.)?[a-z0-9][a-z0-9.-]*\.(?:com|net|org|la|cc|tv|me|vip|xyz|top|info|club|cn)[@_\-\s]+)`,
+			Mode:        "strip",
+			Enabled:     true,
+			Description: "剥离文件名开头的广告网址或域名@前缀",
+		},
+		{
+			ID:          "builtin_today_marker",
+			Name:        "清除【今日X月X日】标记",
+			Pattern:     `(?:[【\[]\s*今日\s*\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?\s*[】\]]|今日\s*\d{1,2}\s*月\s*\d{1,2}\s*日)`,
+			Mode:        "strip",
+			Enabled:     true,
+			Description: "清除发布日期临时标签",
+		},
+		{
+			ID:          "builtin_trailing_index",
+			Name:        "清除末尾 (1) / _1 序号",
+			Pattern:     `(?:\s*[\(（]\d{1,3}[\)）]|\s*_\d{1,3})$`,
+			Mode:        "strip",
+			Enabled:     true,
+			Description: "去除重复下载产生的末尾编号",
+		},
+		{
+			ID:          "builtin_meaningless",
+			Name:        "过滤无意义文件名",
+			Pattern:     `(?i)^(?:img[_\-]?\d+|mp4[_\-]?\d+|vid[_\-]?\d+|v\d+|p\d+|\d{1,12}|video|movie|new)$`,
+			Mode:        "meaningless",
+			Enabled:     true,
+			Description: "命中后清空无意义主名，优先使用日期或外层目录名",
+		},
+	}
+}
+
 type CleanOptions struct {
-	StripURLPrefix     *bool    `json:"strip_url_prefix,omitempty"`
-	StripEmoji         *bool    `json:"strip_emoji,omitempty"`
-	StripTodayMarker   *bool    `json:"strip_today_marker,omitempty"`
-	StripTrailingIndex *bool    `json:"strip_trailing_index,omitempty"`
-	StripMeaningless   *bool    `json:"strip_meaningless,omitempty"`
-	DatePrefixFormat   string   `json:"date_prefix_format,omitempty"` // auto | ym | year | none
-	CustomStripRegexes []string `json:"custom_strip_regexes,omitempty"`
+	StripURLPrefix     *bool        `json:"strip_url_prefix,omitempty"`
+	StripEmoji         *bool        `json:"strip_emoji,omitempty"`
+	StripTodayMarker   *bool        `json:"strip_today_marker,omitempty"`
+	StripTrailingIndex *bool        `json:"strip_trailing_index,omitempty"`
+	StripMeaningless   *bool        `json:"strip_meaningless,omitempty"`
+	DatePrefixFormat   string       `json:"date_prefix_format,omitempty"` // auto | ym | year | none
+	CustomStripRegexes []string     `json:"custom_strip_regexes,omitempty"`
+	RegexRules         *[]RegexRule `json:"regex_rules,omitempty"`
 }
 
 func (o CleanOptions) ShouldStripURLPrefix() bool {
@@ -547,6 +594,61 @@ func (cfg *RuleConfig) Normalize() {
 		}
 	}
 	cfg.CleanOptions.CustomStripRegexes = cleanedRegexes
+	if cfg.CleanOptions.RegexRules == nil {
+		seeded := DefaultRegexRules()
+		// Honor legacy boolean toggles when migrating
+		for i := range seeded {
+			switch seeded[i].ID {
+			case "builtin_url_prefix":
+				seeded[i].Enabled = cfg.CleanOptions.ShouldStripURLPrefix()
+			case "builtin_today_marker":
+				seeded[i].Enabled = cfg.CleanOptions.ShouldStripTodayMarker()
+			case "builtin_trailing_index":
+				seeded[i].Enabled = cfg.CleanOptions.ShouldStripTrailingIndex()
+			case "builtin_meaningless":
+				seeded[i].Enabled = cfg.CleanOptions.ShouldStripMeaningless()
+			}
+		}
+		for idx, rx := range cleanedRegexes {
+			seeded = append(seeded, RegexRule{
+				ID:      fmt.Sprintf("custom_rx_%d", idx+1),
+				Name:    fmt.Sprintf("自定义正则 %d", idx+1),
+				Pattern: rx,
+				Mode:    "strip",
+				Enabled: true,
+			})
+		}
+		cfg.CleanOptions.RegexRules = &seeded
+	} else {
+		filtered := make([]RegexRule, 0, len(*cfg.CleanOptions.RegexRules))
+		for i, r := range *cfg.CleanOptions.RegexRules {
+			pat := strings.TrimSpace(r.Pattern)
+			if pat == "" {
+				continue
+			}
+			id := strings.TrimSpace(r.ID)
+			if id == "" {
+				id = fmt.Sprintf("rx_%d", i+1)
+			}
+			name := strings.TrimSpace(r.Name)
+			if name == "" {
+				name = fmt.Sprintf("正则规则 %d", i+1)
+			}
+			mode := strings.ToLower(strings.TrimSpace(r.Mode))
+			if mode != "meaningless" {
+				mode = "strip"
+			}
+			filtered = append(filtered, RegexRule{
+				ID:          id,
+				Name:        name,
+				Pattern:     pat,
+				Mode:        mode,
+				Enabled:     r.Enabled,
+				Description: strings.TrimSpace(r.Description),
+			})
+		}
+		cfg.CleanOptions.RegexRules = &filtered
+	}
 
 	var validOverrides []FolderYearOverride
 	for _, ov := range cfg.FolderYearOverrides {

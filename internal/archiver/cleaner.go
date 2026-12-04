@@ -133,8 +133,8 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 		}
 	}
 
-	// 2. Strip URL prefixes iteratively (if enabled).
-	if opts.ShouldStripURLPrefix() {
+	// 2. Strip URL prefixes iteratively (only when legacy mode without explicit RegexRules).
+	if opts.RegexRules == nil && opts.ShouldStripURLPrefix() {
 		for i := 0; i < 3; i++ {
 			next := reURLPrefix.ReplaceAllString(stem, "")
 			if next == stem {
@@ -158,19 +158,40 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 		stem = strings.ReplaceAll(stem, p, "")
 	}
 
-	// 4b. Apply user-defined custom strip regexes.
-	for _, rawRx := range opts.CustomStripRegexes {
-		rawRx = strings.TrimSpace(rawRx)
-		if rawRx == "" {
-			continue
+	// 4b. Apply editable RegexRules (if configured) or legacy custom strip regexes.
+	if opts.RegexRules != nil {
+		for _, r := range *opts.RegexRules {
+			if !r.Enabled || r.Mode == "meaningless" || strings.TrimSpace(r.Pattern) == "" {
+				continue
+			}
+			if re, err := regexp.Compile(r.Pattern); err == nil {
+				maxPass := 1
+				if r.ID == "builtin_url_prefix" {
+					maxPass = 3
+				}
+				for pass := 0; pass < maxPass; pass++ {
+					next := strings.TrimSpace(re.ReplaceAllString(stem, ""))
+					if next == stem {
+						break
+					}
+					stem = next
+				}
+			}
 		}
-		if re, err := regexp.Compile(rawRx); err == nil {
-			stem = re.ReplaceAllString(stem, "")
+	} else {
+		for _, rawRx := range opts.CustomStripRegexes {
+			rawRx = strings.TrimSpace(rawRx)
+			if rawRx == "" {
+				continue
+			}
+			if re, err := regexp.Compile(rawRx); err == nil {
+				stem = re.ReplaceAllString(stem, "")
+			}
 		}
 	}
 
-	// 5. Strip redundant dates & 【今日X-XX】 markers.
-	if opts.ShouldStripTodayMarker() {
+	// 5. Strip redundant dates & legacy 【今日X-XX】 markers.
+	if opts.RegexRules == nil && opts.ShouldStripTodayMarker() {
 		stem = reBracketToday.ReplaceAllString(stem, "")
 		stem = reTextToday.ReplaceAllString(stem, "")
 	}
@@ -187,10 +208,18 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 		stem = strings.ReplaceAll(stem, mmdd2, "")
 	}
 
-	// 6. Strip trailing scraper suffixes _1 / (1) (if enabled).
+	// 6. Strip trailing scraper suffixes _1 / (1) (legacy mode; in RegexRules mode handled above + re-applied after date strip).
 	stem = strings.TrimSpace(stem)
-	if opts.ShouldStripTrailingIndex() {
+	if opts.RegexRules == nil && opts.ShouldStripTrailingIndex() {
 		stem = reTrailingIndex.ReplaceAllString(stem, "")
+	} else if opts.RegexRules != nil {
+		for _, r := range *opts.RegexRules {
+			if r.Enabled && r.ID == "builtin_trailing_index" && strings.TrimSpace(r.Pattern) != "" {
+				if re, err := regexp.Compile(r.Pattern); err == nil {
+					stem = re.ReplaceAllString(stem, "")
+				}
+			}
+		}
 	}
 
 	// 7. Replace illegal Windows chars and tidy punctuation.
@@ -198,7 +227,16 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 	stem = strings.Trim(stem, " _-.,·~")
 	stem = reMultiSpace.ReplaceAllString(stem, " ")
 
-	if opts.ShouldStripMeaningless() && reMeaningless.MatchString(stem) {
+	if opts.RegexRules != nil {
+		for _, r := range *opts.RegexRules {
+			if r.Enabled && r.Mode == "meaningless" && strings.TrimSpace(r.Pattern) != "" {
+				if re, err := regexp.Compile(r.Pattern); err == nil && re.MatchString(stem) {
+					stem = ""
+					break
+				}
+			}
+		}
+	} else if opts.ShouldStripMeaningless() && reMeaningless.MatchString(stem) {
 		stem = ""
 	}
 

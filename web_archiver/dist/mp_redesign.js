@@ -115,10 +115,19 @@
     {
       key: 'naming',
       paneId: 'rules-pane-naming',
-      name: '命名清洗与正则',
+      name: '命名清洗词库',
       desc: '自动去除广告网址前缀、冗余标签，并设定老旧资源直入待删除的年份线。',
       iconClass: 'mp-icon-blue',
       iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+      kind: 'rules',
+    },
+    {
+      key: 'regex_rules',
+      paneId: 'mp-pane-regex-rules',
+      name: '正则清洗规则',
+      desc: '查看、修改、停用或删除内置正则，并自由添加自定义正则规则。',
+      iconClass: 'mp-icon-indigo',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
       kind: 'rules',
     },
     {
@@ -919,6 +928,7 @@
     mountPluginWall();
     mountEditableBuiltinRules();
     organizeSplitPluginPanes();
+    mountRegexPluginPane();
     mountUnifiedWorkbenchBar();
     mountStorageCenter();
     initModalEnhancements();
@@ -1024,6 +1034,11 @@
           fold_save: 'btn-ark-da-save',
           fold_run: 'btn-ark-da-run',
         };
+        if (d.action === 'restore_default_regex') {
+          renderRegexRulesList(DEFAULT_REGEX_RULES);
+          toast('已恢复 4 条默认正则，点击「保存规则」生效');
+          return;
+        }
         const targetBtn = $(map[d.action]);
         if (targetBtn) targetBtn.click();
       }
@@ -1155,7 +1170,7 @@
     if ($('mp-co-index')) $('mp-co-index').checked = co.strip_trailing_index !== false;
     if ($('mp-co-meaningless')) $('mp-co-meaningless').checked = co.strip_meaningless !== false;
     if ($('mp-co-datefmt')) $('mp-co-datefmt').value = co.date_prefix_format || 'auto';
-    if ($('mp-co-regexes')) $('mp-co-regexes').value = Array.isArray(co.custom_strip_regexes) ? co.custom_strip_regexes.join('\n') : '';
+    if (Array.isArray(co.regex_rules)) renderRegexRulesList(co.regex_rules);
 
     const yList = $('mp-year-override-list');
     if (yList) {
@@ -1192,7 +1207,8 @@
         strip_trailing_index: $('mp-co-index') ? $('mp-co-index').checked : true,
         strip_meaningless: $('mp-co-meaningless') ? $('mp-co-meaningless').checked : true,
         date_prefix_format: $('mp-co-datefmt') ? $('mp-co-datefmt').value : 'auto',
-        custom_strip_regexes: regexes,
+        custom_strip_regexes: [],
+        regex_rules: collectRegexRulesList(),
       },
       folder_year_overrides: overrides,
       media_extensions: {
@@ -1284,6 +1300,128 @@
       };
       syncB();
       new MutationObserver(syncB).observe(srcBadge, { attributes: true, childList: true, characterData: true, subtree: true });
+    }
+  }
+
+
+  /* === V4 Standalone Editable Regex Rules Plugin === */
+  const DEFAULT_REGEX_RULES = [
+    {
+      id: 'builtin_url_prefix',
+      name: '清除开头网址前缀',
+      pattern: '(?i)^(?:\\[[^\\]]*url[^\\]]*\\]\\s*|https?://[^\\s/]+[/\\s@_-]*|(?:www\\.)?[a-z0-9][a-z0-9.-]*\\.(?:com|net|org|la|cc|tv|me|vip|xyz|top|info|club|cn)[@_\\-\\s]+)',
+      mode: 'strip',
+      enabled: true,
+      description: '剥离文件名开头的广告网址或域名@前缀'
+    },
+    {
+      id: 'builtin_today_marker',
+      name: '清除【今日X月X日】标记',
+      pattern: '(?:[【\\[]\\s*今日\\s*\\d{1,2}\\s*[-./月]\\s*\\d{1,2}\\s*日?\\s*[】\\]]|今日\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日)',
+      mode: 'strip',
+      enabled: true,
+      description: '清除发布日期临时标签'
+    },
+    {
+      id: 'builtin_trailing_index',
+      name: '清除末尾 (1) / _1 序号',
+      pattern: '(?:\\s*[\\(（]\\d{1,3}[\\)）]|\\s*_\\d{1,3})$',
+      mode: 'strip',
+      enabled: true,
+      description: '去除重复下载产生的末尾编号'
+    },
+    {
+      id: 'builtin_meaningless',
+      name: '过滤无意义文件名',
+      pattern: '(?i)^(?:img[_\\-]?\\d+|mp4[_\\-]?\\d+|vid[_\\-]?\\d+|v\\d+|p\\d+|\\d{1,12}|video|movie|new)$',
+      mode: 'meaningless',
+      enabled: true,
+      description: '命中后清空无意义主名，优先使用日期或外层目录名'
+    }
+  ];
+
+  function appendRegexRuleCard(rule) {
+    const list = $('mp-rx-list');
+    if (!list) return;
+    const r = rule || { id: 'custom_rx_' + Date.now(), name: '', pattern: '', mode: 'strip', enabled: true };
+    const card = document.createElement('div');
+    card.className = 'mp-rx-card';
+    card.dataset.rxId = r.id || ('custom_rx_' + Date.now());
+    card.innerHTML = `
+      <div class="mp-rx-top">
+        <label class="mp-check-item" title="启用/停用"><input type="checkbox" data-rx-enabled ${r.enabled !== false ? 'checked' : ''} /></label>
+        <input type="text" class="input" data-rx-name placeholder="规则名称，如：清除广告括号" value="${esc(r.name || '')}" />
+        <select class="select" data-rx-mode>
+          <option value="strip" ${r.mode !== 'meaningless' ? 'selected' : ''}>清除匹配片段</option>
+          <option value="meaningless" ${r.mode === 'meaningless' ? 'selected' : ''}>判定无意义主名</option>
+        </select>
+        <button type="button" class="btn btn-danger-outline btn-xs" data-rx-del>删除</button>
+      </div>
+      <input type="text" class="input mp-rx-pattern" data-rx-pattern placeholder="Go 正则表达式，如：\\[.*?推广.*?\\]" value="${esc(r.pattern || '')}" />
+    `;
+    card.querySelector('[data-rx-del]').addEventListener('click', () => card.remove());
+    list.appendChild(card);
+  }
+
+  function renderRegexRulesList(rulesArr) {
+    const list = $('mp-rx-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const arr = Array.isArray(rulesArr) ? rulesArr : DEFAULT_REGEX_RULES;
+    arr.forEach((r) => appendRegexRuleCard(r));
+  }
+
+  function collectRegexRulesList() {
+    const out = [];
+    document.querySelectorAll('#mp-rx-list .mp-rx-card').forEach((card, idx) => {
+      const pattern = (card.querySelector('[data-rx-pattern]')?.value || '').trim();
+      if (!pattern) return;
+      out.push({
+        id: card.dataset.rxId || ('rx_' + (idx + 1)),
+        name: (card.querySelector('[data-rx-name]')?.value || '').trim() || ('正则规则 ' + (idx + 1)),
+        pattern,
+        mode: card.querySelector('[data-rx-mode]')?.value === 'meaningless' ? 'meaningless' : 'strip',
+        enabled: !!card.querySelector('[data-rx-enabled]')?.checked,
+      });
+    });
+    return out;
+  }
+
+  function mountRegexPluginPane() {
+    ensureDockAndModals();
+    const dock = $('mp-pane-dock');
+    if (!dock) return;
+
+    // Simplify #mp-builtin-clean-box inside #rules-pane-naming to ONLY keep Emoji toggle
+    const cleanBox = $('mp-builtin-clean-box');
+    if (cleanBox && !cleanBox.dataset.v4Slim) {
+      cleanBox.dataset.v4Slim = '1';
+      const emojiCb = $('mp-co-emoji');
+      const emojiChecked = emojiCb ? emojiCb.checked : true;
+      cleanBox.innerHTML = `
+        <h4 class="mp-builtin-title">字符清理开关</h4>
+        <label class="mp-check-item"><input type="checkbox" id="mp-co-emoji" ${emojiChecked ? 'checked' : ''} /> 清除 Emoji 与装饰符号（⭐✨🔥🔞 等）</label>
+        <div class="field-hint">正则类清洗规则已独立拆至「插件中心 → 正则清洗规则」，可自由修改、停用或删除默认正则。</div>
+      `;
+    }
+
+    if (!$('mp-pane-regex-rules')) {
+      const rxPane = document.createElement('div');
+      rxPane.id = 'mp-pane-regex-rules';
+      rxPane.className = 'rule-pane';
+      rxPane.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h4 class="mp-builtin-title" style="margin:0;">正则清洗规则列表（默认正则可修改、停用或删除）</h4>
+            <div class="field-hint">采用 Go 标准正则语法，按顺序执行；删除默认正则不会影响分类与查重，仅保留对应原字符。</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="mp-btn-add-rx">+ 新增正则规则</button>
+        </div>
+        <div class="mp-rx-list" id="mp-rx-list"></div>
+      `;
+      dock.appendChild(rxPane);
+      $('mp-btn-add-rx').addEventListener('click', () => appendRegexRuleCard({ name: '', pattern: '', mode: 'strip', enabled: true }));
+      renderRegexRulesList(DEFAULT_REGEX_RULES);
     }
   }
 
