@@ -31,24 +31,26 @@ type Principal struct {
 }
 
 type Server struct {
-	cfg      config.Config
-	store    *store.Store
-	metrics  *metrics.Collector
-	pipeline *pipeline.Service
-	notifier *notify.Dispatcher
-	bark     *bark.Receiver
-	mux      *http.ServeMux
+	cfg           config.Config
+	store         *store.Store
+	metrics       *metrics.Collector
+	pipeline      *pipeline.Service
+	notifier      *notify.Dispatcher
+	bark          *bark.Receiver
+	mux           *http.ServeMux
+	archiverProxy http.Handler
 }
 
 func NewServer(cfg config.Config, st *store.Store, mc *metrics.Collector, pipe *pipeline.Service, notifier *notify.Dispatcher, barkRecv *bark.Receiver) *Server {
 	s := &Server{
-		cfg:      cfg,
-		store:    st,
-		metrics:  mc,
-		pipeline: pipe,
-		notifier: notifier,
-		bark:     barkRecv,
-		mux:      http.NewServeMux(),
+		cfg:           cfg,
+		store:         st,
+		metrics:       mc,
+		pipeline:      pipe,
+		notifier:      notifier,
+		bark:          barkRecv,
+		mux:           http.NewServeMux(),
+		archiverProxy: newArchiverProxy(cfg.ArchiverURL),
 	}
 	s.registerRoutes()
 	return s
@@ -153,6 +155,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/v1/rules", s.requireRole("readonly", s.handleListRules))
 	s.mux.HandleFunc("POST /api/v1/rules", s.requireRole("admin", s.handleUpsertRule))
 	s.mux.HandleFunc("DELETE /api/v1/rules/{id}", s.requireRole("admin", s.handleDeleteRule))
+
+	// Same-origin reverse proxy for Archiver
+	s.mux.HandleFunc("GET /archiver", func(w http.ResponseWriter, r *http.Request) {
+		target := "/archiver/"
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, target, http.StatusFound)
+	})
+	s.mux.Handle("/archiver/", s.archiverProxy)
 
 	// Embedded lightweight static Web UI
 	fileServer := http.FileServer(http.FS(web.DistFS()))
