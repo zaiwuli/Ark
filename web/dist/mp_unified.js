@@ -157,28 +157,31 @@
       });
     }
 
-    // 3. Park Dock + Top-Aligned Ark Native Plugin Modal
+    // 3. Park Dock + Unified Full-Page View for Ark Native Plugins
     if (!$('mp-ark-dock')) {
       const dock = document.createElement('div');
       dock.id = 'mp-ark-dock';
       document.body.appendChild(dock);
     }
-    if (!$('mp-ark-modal-mask')) {
-      const mask = document.createElement('div');
-      mask.id = 'mp-ark-modal-mask';
-      mask.className = 'mp-ark-modal-mask';
-      mask.innerHTML = `
-        <div class="mp-ark-modal" role="dialog" aria-modal="true" aria-labelledby="mp-ark-modal-title">
-          <div class="mp-ark-modal-head">
-            <h3 class="mp-ark-modal-title" id="mp-ark-modal-title">插件配置</h3>
-            <button type="button" class="btn btn-secondary btn-sm" id="mp-ark-modal-close">关闭</button>
-          </div>
-          <div class="mp-ark-modal-body" id="mp-ark-modal-body"></div>
+    const mainForArk = document.querySelector('main.content') || document.querySelector('main');
+    if (mainForArk && !$('view-ark-plugin')) {
+      const secArkPlugin = document.createElement('section');
+      secArkPlugin.id = 'view-ark-plugin';
+      secArkPlugin.className = 'view';
+      secArkPlugin.innerHTML = `
+        <div class="mp-plugin-backbar">
+          <button type="button" class="btn btn-secondary btn-sm" id="mp-ark-back-plugins">← 返回插件中心</button>
+          <span style="color:var(--muted);font-weight:600;" id="mp-ark-plugin-title">插件配置</span>
+        </div>
+        <div class="mp-ark-plugin-wrap">
+          <div class="mp-ark-plugin-sheet" id="mp-ark-plugin-body"></div>
         </div>
       `;
-      document.body.appendChild(mask);
-      mask.addEventListener('click', (e) => { if (e.target === mask) closeArkModal(); });
-      $('mp-ark-modal-close').addEventListener('click', closeArkModal);
+      mainForArk.appendChild(secArkPlugin);
+      $('mp-ark-back-plugins').addEventListener('click', () => {
+        parkActiveArkPane();
+        unifiedSwitchTab('plugins');
+      });
     }
 
     // 4. Unified Plugin Center & Maintenance Views
@@ -246,38 +249,35 @@
     });
   }
 
-  function openArkModal(title, paneId, loaderName) {
-    const mask = $('mp-ark-modal-mask');
-    const body = $('mp-ark-modal-body');
-    const dock = $('mp-ark-dock');
-    if (!mask || !body || !dock) return;
-    if (activeArkPaneId) {
-      const prev = $(activeArkPaneId);
-      if (prev) dock.appendChild(prev);
-      activeArkPaneId = null;
-    }
-    const pane = $(paneId);
-    if (!pane) return;
-    $('mp-ark-modal-title').textContent = title;
-    body.innerHTML = '';
-    body.appendChild(pane);
-    activeArkPaneId = paneId;
-    mask.classList.add('open');
-    if (loaderName && typeof window[loaderName] === 'function') {
-      try { window[loaderName](); } catch {}
-    }
-  }
-
-  function closeArkModal() {
-    const mask = $('mp-ark-modal-mask');
+  function parkActiveArkPane() {
     const dock = $('mp-ark-dock');
     if (activeArkPaneId && dock) {
       const prev = $(activeArkPaneId);
       if (prev) dock.appendChild(prev);
       activeArkPaneId = null;
     }
-    if (mask) mask.classList.remove('open');
-    renderUnifiedPlugins();
+  }
+
+  function openArkPluginPage(title, paneId, loaderName) {
+    const body = $('mp-ark-plugin-body');
+    const dock = $('mp-ark-dock');
+    if (!body || !dock) return;
+    parkActiveArkPane();
+    const pane = $(paneId);
+    if (!pane) return;
+    $('mp-ark-plugin-title').textContent = `插件配置：${title}`;
+    body.innerHTML = '';
+    body.appendChild(pane);
+    activeArkPaneId = paneId;
+
+    document.body.classList.remove('mp-mode-archiver', 'mp-mode-storage', 'mp-mode-plugin-frame', 'tab-archiver');
+    document.body.classList.add('mp-mode-ark-plugin');
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-ark-plugin'));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+
+    if (loaderName && typeof window[loaderName] === 'function') {
+      try { window[loaderName](); } catch {}
+    }
   }
 
   function getPluginBadge(p) {
@@ -364,7 +364,7 @@
         const p = UNIFIED_PLUGINS.find((x) => x.id === card.dataset.uplugin);
         if (!p) return;
         if (p.kind === 'ark') {
-          openArkModal(p.name, p.paneId, p.loader);
+          openArkPluginPage(p.name, p.paneId, p.loader);
         } else if (p.kind === 'archiver_storage') {
           openArchiverStoragePlugin(p);
         } else {
@@ -396,7 +396,8 @@
 
   function unifiedSwitchTab(utab) {
     currentUnifiedTab = utab;
-    document.body.classList.remove('mp-mode-archiver', 'mp-mode-storage', 'mp-mode-plugin-frame', 'tab-archiver');
+    parkActiveArkPane();
+    document.body.classList.remove('mp-mode-archiver', 'mp-mode-storage', 'mp-mode-plugin-frame', 'mp-mode-ark-plugin', 'tab-archiver');
     document.querySelectorAll('.nav-item, .m-tab').forEach((n) => {
       n.classList.toggle('active', n.dataset.utab === utab);
     });

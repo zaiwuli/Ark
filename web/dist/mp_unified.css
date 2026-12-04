@@ -279,74 +279,58 @@ body.mp-mode-plugin-frame .mp-plugin-backbar {
   display: flex;
 }
 
-/* 6. Centered Plugin Config Modal for Ark Native Panes */
+/* 6. Full-Page Plugin Config Sheet for Ark Native Panes (Identical to Archiver Plugins) */
 #mp-ark-dock {
   display: none !important;
 }
-.mp-ark-modal-mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.52);
-  backdrop-filter: blur(3px);
+body.mp-mode-ark-plugin .content {
+  padding: 0 !important;
+  max-width: none !important;
+}
+#view-ark-plugin {
   display: none;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 28px 18px 20px;
-  overflow-y: auto;
-  z-index: 900;
-}
-.mp-ark-modal-mask.open {
-  display: flex;
-}
-.mp-ark-modal {
-  background: var(--surface-solid);
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  width: 820px;
-  max-width: 100%;
-  max-height: calc(100vh - 56px);
-  display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  min-height: calc(100vh - 60px);
 }
-.mp-ark-modal-head {
-  padding: 15px 20px;
-  border-bottom: 1px solid var(--border);
+#view-ark-plugin.active {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
-.mp-ark-modal-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
+#view-ark-plugin .mp-plugin-backbar {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
-.mp-ark-modal-body {
-  padding: 18px 20px;
-  overflow-y: auto;
-  flex: 1 1 auto;
+.mp-ark-plugin-wrap {
+  padding: 16px 20px 36px;
+  width: 100%;
 }
-.mp-ark-modal-body .sub-pane {
+.mp-ark-plugin-sheet {
+  max-width: 920px;
+  width: 100%;
+  margin: 0 auto;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: var(--shadow-sm);
+}
+.mp-ark-plugin-sheet .sub-pane {
   display: block !important;
 }
-.mp-ark-modal-body .panel {
+.mp-ark-plugin-sheet .panel {
   border: none !important;
   box-shadow: none !important;
   margin: 0 !important;
   background: transparent !important;
 }
-.mp-ark-modal-body .panel-header {
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  padding-top: 0 !important;
+.mp-ark-plugin-sheet .panel-header {
+  padding: 0 0 14px !important;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
-.mp-ark-modal-body .panel-body {
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  padding-bottom: 0 !important;
+.mp-ark-plugin-sheet .panel-body {
+  padding: 0 !important;
 }
 
 /* Maintenance View shows #set-status cleanly */
