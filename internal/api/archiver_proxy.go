@@ -39,7 +39,10 @@ func newArchiverProxy(rawTarget string) http.Handler {
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, _ error) {
-			if strings.HasPrefix(r.URL.Path, "/archiver/api/") || strings.HasPrefix(r.URL.Path, "/archiver/health/") {
+			if strings.HasPrefix(r.URL.Path, "/api/") ||
+				strings.HasPrefix(r.URL.Path, "/health/") ||
+				strings.HasPrefix(r.URL.Path, "/archiver/api/") ||
+				strings.HasPrefix(r.URL.Path, "/archiver/health/") {
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
 				w.WriteHeader(http.StatusServiceUnavailable)
 				_ = json.NewEncoder(w).Encode(map[string]string{
