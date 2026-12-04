@@ -79,12 +79,6 @@ func (s *Scheduler) ExecuteSchedule(ctx context.Context, scheduleID string) (Pla
 			}
 		}
 	}
-	if resumedNeeded {
-		defer func() {
-			_ = s.svc.ark.ResumeScheduler(context.Background())
-		}()
-	}
-
 	plan, run, err := s.svc.StartScan(ctx, ScanRequest{
 		Name:          fmt.Sprintf("[定时] %s", sc.Name),
 		TargetKey:     sc.TargetKey,
@@ -95,6 +89,9 @@ func (s *Scheduler) ExecuteSchedule(ctx context.Context, scheduleID string) (Pla
 		ForceRefresh:  true,
 	})
 	if err != nil {
+		if resumedNeeded {
+			_ = s.svc.ark.ResumeScheduler(context.Background())
+		}
 		sc.LastRunAt = time.Now().Unix()
 		sc.LastStatus = "failed"
 		sc.LastSummary = "启动扫描失败: " + err.Error()
@@ -102,8 +99,13 @@ func (s *Scheduler) ExecuteSchedule(ctx context.Context, scheduleID string) (Pla
 		return PlanSummary{}, RunState{}, err
 	}
 
-	// Wait for scan completion in background so policy can be evaluated.
+	// Wait for scan & optional auto-execution completion in background before resuming Ark scheduler.
 	go func() {
+		if resumedNeeded {
+			defer func() {
+				_ = s.svc.ark.ResumeScheduler(context.Background())
+			}()
+		}
 		for {
 			time.Sleep(time.Second)
 			r, err := s.svc.store.GetRun(context.Background(), run.RunID)
@@ -216,6 +218,29 @@ func (s *Scheduler) applySchedulePolicy(ctx context.Context, sc ScheduleConfig, 
 	sc.LastPlanID = planID
 	sc.LastSummary = fmt.Sprintf("已触发自动执行 %d 条（run=%s）", len(safeIDs), execRun.RunID)
 	_ = s.svc.store.UpsertSchedule(ctx, sc)
+
+	// Wait for actual execution to finish so Ark scheduler stays paused throughout execution
+	// and schedule status reflects the final outcome.
+	for {
+		time.Sleep(time.Second)
+		r, err := s.svc.store.GetRun(ctx, execRun.RunID)
+		if err != nil || r.Status != "running" {
+			sc.LastRunAt = time.Now().Unix()
+			sc.LastPlanID = planID
+			if err != nil {
+				sc.LastStatus = "failed"
+				sc.LastSummary = fmt.Sprintf("自动执行状态查询失败（run=%s）", execRun.RunID)
+			} else if r.Status == "done" {
+				sc.LastStatus = "done"
+				sc.LastSummary = fmt.Sprintf("自动执行完成 %d 条（run=%s）", len(safeIDs), execRun.RunID)
+			} else {
+				sc.LastStatus = r.Status
+				sc.LastSummary = fmt.Sprintf("自动执行未完成（status=%s, run=%s）", r.Status, execRun.RunID)
+			}
+			_ = s.svc.store.UpsertSchedule(ctx, sc)
+			return
+		}
+	}
 }
 
 // NextCronTime computes the next matching time for a standard 5-field cron expression (min hour dom mon dow).
