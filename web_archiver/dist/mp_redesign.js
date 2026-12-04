@@ -1014,6 +1014,18 @@
       } else if (d.type === 'ark-unified-ping-meta') {
         refreshAllMetadata();
         window.setTimeout(postParentMeta, 250);
+      } else if (d.type === 'ark-unified-action') {
+        const map = {
+          save_rules: 'btn-rules-save',
+          save_recompute: 'btn-rules-save-recompute',
+          new_schedule: 'btn-open-schedule-create',
+          fold_preset: 'btn-ark-da-preset7',
+          fold_preview: 'btn-ark-da-preview',
+          fold_save: 'btn-ark-da-save',
+          fold_run: 'btn-ark-da-run',
+        };
+        const targetBtn = $(map[d.action]);
+        if (targetBtn) targetBtn.click();
       }
     });
 
