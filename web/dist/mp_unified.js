@@ -170,8 +170,13 @@
       secArkPlugin.className = 'view';
       secArkPlugin.innerHTML = `
         <div class="mp-plugin-backbar">
-          <button type="button" class="btn btn-secondary btn-sm" id="mp-ark-back-plugins">← 返回插件中心</button>
-          <span style="color:var(--muted);font-weight:600;" id="mp-ark-plugin-title">插件配置</span>
+          <div class="mp-plugin-backbar-inner">
+            <div class="mp-plugin-backbar-left">
+              <button type="button" class="mp-plugin-back-btn" id="mp-ark-back-plugins">← 返回插件中心</button>
+              <h2 class="mp-plugin-head-title" id="mp-ark-plugin-title">插件配置</h2>
+            </div>
+            <div class="mp-plugin-top-actions" id="mp-ark-top-actions"></div>
+          </div>
         </div>
         <div class="mp-ark-plugin-wrap">
           <div class="mp-ark-plugin-sheet" id="mp-ark-plugin-body"></div>
@@ -234,8 +239,13 @@
       backbar.id = 'mp-plugin-backbar';
       backbar.className = 'mp-plugin-backbar';
       backbar.innerHTML = `
-        <button type="button" class="btn btn-secondary btn-sm" id="mp-btn-back-plugins">← 返回插件中心</button>
-        <span style="color:var(--muted);font-weight:600;" id="mp-plugin-backbar-title">插件配置</span>
+        <div class="mp-plugin-backbar-inner">
+          <div class="mp-plugin-backbar-left">
+            <button type="button" class="mp-plugin-back-btn" id="mp-btn-back-plugins">← 返回插件中心</button>
+            <h2 class="mp-plugin-head-title" id="mp-plugin-backbar-title">插件配置</h2>
+          </div>
+          <div class="mp-plugin-top-actions" id="mp-frame-top-actions"></div>
+        </div>
       `;
       viewArchiver.insertBefore(backbar, viewArchiver.firstChild);
       $('mp-btn-back-plugins').addEventListener('click', () => unifiedSwitchTab('plugins'));
@@ -265,7 +275,8 @@
     parkActiveArkPane();
     const pane = $(paneId);
     if (!pane) return;
-    $('mp-ark-plugin-title').textContent = `插件配置：${title}`;
+    $('mp-ark-plugin-title').textContent = title;
+    renderArkTopActions(paneId);
     body.innerHTML = '';
     body.appendChild(pane);
     activeArkPaneId = paneId;
@@ -379,7 +390,9 @@
     document.body.classList.add('mp-mode-plugin-frame', 'tab-archiver');
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-archiver'));
     const titleEl = $('mp-plugin-backbar-title');
-    if (titleEl) titleEl.textContent = `插件配置：${p.name}`;
+    if (titleEl) titleEl.textContent = p.name;
+    const actEl = $('mp-frame-top-actions');
+    if (actEl) actEl.innerHTML = '';
     sendToArchiver({ type: 'ark-theme', theme: getTheme() });
     sendToArchiver({ type: 'ark-unified-nav', tab: 'schedules', mode: 'storage' });
   }
@@ -389,7 +402,8 @@
     document.body.classList.add('mp-mode-plugin-frame', 'tab-archiver');
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-archiver'));
     const titleEl = $('mp-plugin-backbar-title');
-    if (titleEl) titleEl.textContent = `插件配置：${p.name}`;
+    if (titleEl) titleEl.textContent = p.name;
+    renderArchiverTopActions(p.pluginKey);
     sendToArchiver({ type: 'ark-theme', theme: getTheme() });
     sendToArchiver({ type: 'ark-unified-open-plugin', plugin: p.pluginKey });
   }
@@ -486,4 +500,81 @@
   } else {
     boot();
   }
+
+  function renderArkTopActions(paneId) {
+    const slot = $('mp-ark-top-actions');
+    if (!slot) return;
+    slot.innerHTML = '';
+    const map = {
+      'set-p115': [
+        { label: '一键初始化 3 目录结构', cls: 'btn btn-secondary', sel: '#set-p115 button[onclick*="initCloudRoot"]' },
+        { label: '保存连接', cls: 'btn btn-primary', sel: '#set-p115 button[onclick*="saveP115"]' }
+      ],
+      'src-list-pane': [
+        { label: '添加监控来源', cls: 'btn btn-primary', sel: '#src-submit-btn' }
+      ],
+      'archive-rule-pane': [
+        { label: '保存解压规则', cls: 'btn btn-primary', sel: '#archive-rule-pane button[onclick*="saveArchiveRule"]' }
+      ],
+      'set-pwds': [
+        { label: '保存密码本', cls: 'btn btn-primary', sel: '#set-pwds button[onclick*="savePasswords"]' }
+      ],
+      'set-tg': [
+        { label: '发送测试消息', cls: 'btn btn-secondary', sel: '#set-tg button[onclick*="testTelegram"]' },
+        { label: '保存配置', cls: 'btn btn-primary', sel: '#set-tg button[onclick*="saveTelegram"]' }
+      ],
+      'set-webhook': [
+        { label: '保存配置', cls: 'btn btn-primary', sel: '#set-webhook button[onclick*="saveWebhook"]' }
+      ],
+      'set-tokens': [
+        { label: '生成新令牌', cls: 'btn btn-primary', sel: '#set-tokens button[onclick*="createToken"]' }
+      ]
+    };
+    (map[paneId] || []).forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = item.cls;
+      btn.textContent = item.label;
+      btn.addEventListener('click', () => {
+        const target = document.querySelector(item.sel);
+        if (target) target.click();
+      });
+      slot.appendChild(btn);
+    });
+  }
+
+  function renderArchiverTopActions(pluginKey) {
+    const slot = $('mp-frame-top-actions');
+    if (!slot) return;
+    slot.innerHTML = '';
+    let btns = [];
+    if (['categories', 'naming', 'year_rules', 'junk', 'media_exts'].includes(pluginKey)) {
+      btns = [
+        { label: '保存规则', cls: 'btn btn-secondary', action: 'save_rules' },
+        { label: '保存并重算当前方案', cls: 'btn btn-primary', action: 'save_recompute' }
+      ];
+    } else if (pluginKey === 'schedules') {
+      btns = [
+        { label: '+ 新建定时任务', cls: 'btn btn-primary', action: 'new_schedule' }
+      ];
+    } else if (pluginKey === 'folding') {
+      btns = [
+        { label: '推荐 7 天缓冲', cls: 'btn btn-secondary', action: 'fold_preset' },
+        { label: '预览', cls: 'btn btn-secondary', action: 'fold_preview' },
+        { label: '保存配置', cls: 'btn btn-secondary', action: 'fold_save' },
+        { label: '立即折叠', cls: 'btn btn-primary', action: 'fold_run' }
+      ];
+    }
+    btns.forEach((b) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = b.cls;
+      el.textContent = b.label;
+      el.addEventListener('click', () => {
+        sendToArchiver({ type: 'ark-unified-action', action: b.action });
+      });
+      slot.appendChild(el);
+    });
+  }
+
 })();

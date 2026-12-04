@@ -591,3 +591,69 @@ body.mp-unified-embed #view-review .compact-card {
 body.mp-unified-embed .content {
   padding-top: 10px !important;
 }
+
+/* 12. V3 Unified Full-Page Plugin Sheet (Zero Modal Box, Zero X, Zero Close Button, Spacious 1100px Cards) */
+body.mp-unified-mode-plugin #mp-plugin-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  background: var(--color-background) !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  display: block !important;
+  overflow-y: auto !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal .modal {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  height: auto !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal .modal-header,
+body.mp-unified-mode-plugin #mp-plugin-modal .modal-footer {
+  display: none !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal-body {
+  max-width: 1100px !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  padding: 24px 28px 44px !important;
+  overflow: visible !important;
+  gap: 20px !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal-body .rule-pane,
+body.mp-unified-mode-plugin #mp-plugin-modal-body .seg-pane {
+  background: var(--color-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 14px;
+  padding: 24px 28px;
+  box-shadow: var(--shadow-sm);
+  gap: 18px !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal-body .mp-builtin-box {
+  margin-top: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  gap: 16px !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal-body .input,
+body.mp-unified-mode-plugin #mp-plugin-modal-body .select {
+  min-height: 40px !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal-body .form-grid-2,
+body.mp-unified-mode-plugin #mp-plugin-modal-body .form-grid-3 {
+  gap: 18px 22px !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal-body .field {
+  gap: 7px !important;
+}
+body.mp-unified-mode-storage .content {
+  max-width: 1100px !important;
+  margin: 0 auto !important;
+  padding: 22px 28px 40px !important;
+}

@@ -351,3 +351,96 @@ body.mp-mode-ark-plugin .content {
     margin: 10px 12px 0;
   }
 }
+
+/* 7. V3 Unified Plugin Detail Page — Top-Right Action Bar, Spacious 1100px Flow, Zero Modal Remnants */
+.mp-plugin-backbar {
+  padding: 14px 28px !important;
+  background: var(--surface-solid) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+.mp-plugin-backbar-inner {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.mp-plugin-backbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.mp-plugin-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+.mp-plugin-back-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+.mp-plugin-head-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.mp-plugin-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mp-plugin-top-actions .btn {
+  height: 38px !important;
+  padding: 0 18px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+}
+
+.mp-ark-plugin-wrap {
+  padding: 24px 28px 40px !important;
+}
+.mp-ark-plugin-sheet {
+  max-width: 1100px !important;
+  padding: 24px 28px !important;
+  border-radius: 14px !important;
+}
+.mp-ark-plugin-sheet .form-grid,
+.mp-ark-plugin-sheet .grid-2 {
+  gap: 18px 22px !important;
+}
+.mp-ark-plugin-sheet input:not([type="checkbox"]):not([type="radio"]),
+.mp-ark-plugin-sheet select {
+  min-height: 40px !important;
+}
+.mp-ark-plugin-sheet .toolbar {
+  gap: 12px !important;
+  margin-top: 16px;
+}
+.mp-ark-plugin-sheet .btn:not(.btn-sm):not(.alert-close) {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 10px;
+}
+
+@media (max-width: 720px) {
+  .mp-plugin-backbar { padding: 12px 14px !important; }
+  .mp-ark-plugin-wrap { padding: 16px 14px 32px !important; }
+  .mp-ark-plugin-sheet { padding: 18px 16px !important; }
+}
