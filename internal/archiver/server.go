@@ -120,11 +120,11 @@ func (s *Server) registerRoutes() {
 			http.NotFound(w, r)
 			return
 		}
-		if !bytes.Contains(indexBytes, []byte("ux_redesign.css")) {
-			indexBytes = bytes.Replace(indexBytes, []byte("</head>"), []byte("  <link rel=\"stylesheet\" href=\"ux_redesign.css\" />\n</head>"), 1)
+		if !bytes.Contains(indexBytes, []byte("mp_redesign.css")) {
+			indexBytes = bytes.Replace(indexBytes, []byte("</head>"), []byte("  <link rel=\"stylesheet\" href=\"mp_redesign.css\" />\n</head>"), 1)
 		}
-		if !bytes.Contains(indexBytes, []byte("live_ux.js")) {
-			indexBytes = bytes.Replace(indexBytes, []byte("</body>"), []byte("  <script src=\"live_ux.js\"></script>\n  <script src=\"ux_redesign.js\"></script>\n</body>"), 1)
+		if !bytes.Contains(indexBytes, []byte("mp_redesign.js")) {
+			indexBytes = bytes.Replace(indexBytes, []byte("</body>"), []byte("  <script src=\"live_ux.js\"></script>\n  <script src=\"mp_redesign.js\"></script>\n</body>"), 1)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
