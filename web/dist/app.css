@@ -932,3 +932,8 @@ body.tab-archiver .content {
   display: block;
   background: transparent;
 }
+@media (max-width: 820px) {
+  body.tab-archiver .content {
+    padding: 0 0 calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+}

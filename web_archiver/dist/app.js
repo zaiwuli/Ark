@@ -205,7 +205,6 @@
       const curPort = parseInt(window.location.port, 10);
       port = Number.isFinite(curPort) && curPort > 1 ? String(curPort - 1) : '5656';
     }
-    const resolved = theme === 'light' ? 'light' : 'dark';
     return `${window.location.protocol}//${window.location.hostname}:${port}/?theme=${encodeURIComponent(resolved)}`;
   }
 

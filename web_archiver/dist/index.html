@@ -16,6 +16,8 @@
         if (params.get('embed') === '1' || window.self !== window.top) {
           document.documentElement.classList.add('is-embedded');
         }
+        var theme = params.get('theme') || localStorage.getItem('archiver_theme');
+        document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
       } catch (e) {}
     })();
   </script>
