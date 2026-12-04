@@ -1425,4 +1425,51 @@
     }
   }
 
+
+  /* === Forward Esc & Left-Edge Swipe-Right Back to Parent Unified Shell === */
+  if (isUnifiedEmbed) {
+    function notifyParentBack() {
+      // First close any inner sub-modal (e.g. scan / category / schedule / default-dir) if open
+      const subModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden)'))
+        .filter((m) => m.id !== 'mp-plugin-modal');
+      if (subModals.length > 0) {
+        subModals.forEach((m) => m.classList.add('hidden'));
+        return;
+      }
+      if (document.body.classList.contains('mp-unified-mode-plugin') || document.body.classList.contains('mp-unified-mode-storage')) {
+        unifiedOpenedPlugin = false;
+        try { window.parent.postMessage({ type: 'ark-unified-back' }, window.location.origin); } catch {}
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        notifyParentBack();
+      }
+    });
+
+    let sx = 0, sy = 0, tracking = false;
+    document.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.clientX <= 44) {
+        sx = t.clientX;
+        sy = t.clientY;
+        tracking = true;
+      } else {
+        tracking = false;
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = Math.abs(t.clientY - sy);
+      if (dx >= 65 && dx > dy * 1.4) {
+        notifyParentBack();
+      }
+    }, { passive: true });
+  }
+
 })();

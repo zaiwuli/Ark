@@ -185,10 +185,7 @@
         </div>
       `;
       mainForArk.appendChild(secArkPlugin);
-      $('mp-ark-back-plugins').addEventListener('click', () => {
-        parkActiveArkPane();
-        unifiedSwitchTab('plugins');
-      });
+      $('mp-ark-back-plugins').addEventListener('click', () => returnFromPluginPage(false));
     }
 
     // 4. Unified Plugin Center & Maintenance Views
@@ -250,7 +247,7 @@
         </div>
       `;
       viewArchiver.insertBefore(backbar, viewArchiver.firstChild);
-      $('mp-btn-back-plugins').addEventListener('click', () => unifiedSwitchTab('plugins'));
+      $('mp-btn-back-plugins').addEventListener('click', () => returnFromPluginPage(false));
     }
 
     // 6. Park Ark plugin panes into hidden dock
@@ -288,6 +285,7 @@
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-ark-plugin'));
     window.scrollTo({ top: 0, behavior: 'instant' });
 
+    pushPluginHistory(paneId);
     if (loaderName && typeof window[loaderName] === 'function') {
       try { window[loaderName](); } catch {}
     }
@@ -396,6 +394,7 @@
     const actEl = $('mp-frame-top-actions');
     if (actEl) actEl.innerHTML = '';
     sendToArchiver({ type: 'ark-theme', theme: getTheme() });
+    pushPluginHistory(p.id);
     sendToArchiver({ type: 'ark-unified-nav', tab: 'schedules', mode: 'storage' });
   }
 
@@ -407,6 +406,7 @@
     if (titleEl) titleEl.textContent = p.name;
     renderArchiverTopActions(p.pluginKey);
     sendToArchiver({ type: 'ark-theme', theme: getTheme() });
+    pushPluginHistory(p.id);
     sendToArchiver({ type: 'ark-unified-open-plugin', plugin: p.pluginKey });
   }
 
@@ -466,7 +466,7 @@
     if (data.type === 'ark-unified-ready') {
       archiverReady = true;
       flushPendingFrameMessages();
-    } else if (data.type === 'ark-unified-plugin-closed') {
+    } else if (data.type === 'ark-unified-back' || data.type === 'ark-unified-plugin-closed') {
       if (document.body.classList.contains('mp-mode-plugin-frame')) {
         unifiedSwitchTab('plugins');
       }
@@ -584,5 +584,68 @@
       slot.appendChild(el);
     });
   }
+
+
+  /* === Esc, Browser/PWA Back (popstate), and Left-Edge Swipe Back === */
+  let inPluginSubpage = false;
+
+  function pushPluginHistory(pluginId) {
+    inPluginSubpage = true;
+    try {
+      window.history.pushState({ mpPlugin: pluginId }, '', '#plugin/' + encodeURIComponent(pluginId));
+    } catch {}
+  }
+
+  function returnFromPluginPage(fromPopstate) {
+    const isPluginActive = document.body.classList.contains('mp-mode-ark-plugin')
+      || document.body.classList.contains('mp-mode-plugin-frame');
+    if (!isPluginActive) return false;
+    inPluginSubpage = false;
+    parkActiveArkPane();
+    if (!fromPopstate && window.location.hash.startsWith('#plugin/')) {
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+    }
+    unifiedSwitchTab('plugins');
+    return true;
+  }
+
+  window.addEventListener('popstate', () => {
+    if (inPluginSubpage || document.body.classList.contains('mp-mode-ark-plugin') || document.body.classList.contains('mp-mode-plugin-frame')) {
+      returnFromPluginPage(true);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (returnFromPluginPage(false)) {
+        e.preventDefault();
+      }
+    }
+  });
+
+  (function bindSwipeBack() {
+    let sx = 0, sy = 0, tracking = false;
+    document.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.clientX <= 44) {
+        sx = t.clientX;
+        sy = t.clientY;
+        tracking = true;
+      } else {
+        tracking = false;
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = Math.abs(t.clientY - sy);
+      if (dx >= 65 && dx > dy * 1.4) {
+        returnFromPluginPage(false);
+      }
+    }, { passive: true });
+  })();
 
 })();
