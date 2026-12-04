@@ -158,11 +158,13 @@ func (s *Service) ListTargets(ctx context.Context) ([]TargetOption, error) {
 			})
 		}
 	}
-	addSys("sys:cloud:root", "115 网盘根目录", p115Cfg.CloudRootCID)
-	addSys("sys:cloud:offline", "115 离线下载目录", p115Cfg.OfflineRootCID)
-	addSys("sys:cloud:output", "115 解压输出目录", p115Cfg.CloudOutputCID)
-	addSys("sys:cloud:archive", "115 历史归档目录", p115Cfg.CloudArchiveCID)
-	addSys("sys:cloud:history", "历史归档", p115Cfg.CloudHistoryCID)
+	addSys("sys:cloud:root", "云根目录", p115Cfg.CloudRootCID)
+	addSys("sys:cloud:offline", "离线下载", p115Cfg.OfflineRootCID)
+	addSys("sys:cloud:output", "解压输出", p115Cfg.CloudOutputCID)
+	addSys("sys:cloud:archive_zone", "归档区", p115Cfg.CloudArchiveZoneCID)
+	addSys("sys:cloud:archive", "归档区/原包留存", p115Cfg.CloudArchiveCID)
+	addSys("sys:cloud:failed", "归档区/异常待查", p115Cfg.CloudFailedCID)
+	addSys("sys:cloud:history", "归档区/历史归档", p115Cfg.CloudHistoryCID)
 
 	targets, err := s.ark.ListOrganizeTargets(ctx)
 	if err == nil {
