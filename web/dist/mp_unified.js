@@ -19,6 +19,7 @@
     passwords: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>',
     categories: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-9l-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/></svg>',
     naming: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    regex_rules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
     year_rules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>',
     junk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
     media_exts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg>',
@@ -40,7 +41,8 @@
     { id: 'passwords', cat: 'ingest', kind: 'ark', paneId: 'set-pwds', loader: 'loadPasswords', name: '压缩包密码本', color: 'mp-ic-orange', desc: '维护常用解压密码候选列表，遇到加密分卷包时自动按序尝试解压。', defaultStatus: '密码库', defaultSummary: '自动尝试候选密码' },
     // 3. 整理与归档 (8 — cleanly split single-purpose plugins)
     { id: 'categories', cat: 'archive', kind: 'archiver', pluginKey: 'categories', name: '分类与归档规则', color: 'mp-ic-blue', desc: '配置媒体分类关键词、目标子目录结构、优先级与默认动作。', defaultStatus: '规则引擎', defaultSummary: '分类目录与关键词' },
-    { id: 'naming', cat: 'archive', kind: 'archiver', pluginKey: 'naming', name: '命名清洗与正则', color: 'mp-ic-purple', desc: '开关内置网址/Emoji/序号清洗，维护冗余标签词库与自定义正则。', defaultStatus: '清洗规则', defaultSummary: '词库与内置清洗开关' },
+    { id: 'naming', cat: 'archive', kind: 'archiver', pluginKey: 'naming', name: '命名清洗词库', color: 'mp-ic-purple', desc: '维护冗余前缀与推广标签词库，以及 Emoji 装饰符号清理开关。', defaultStatus: '词库规则', defaultSummary: '冗余标签与 Emoji 清理' },
+    { id: 'regex_rules', cat: 'archive', kind: 'archiver', pluginKey: 'regex_rules', name: '正则清洗规则', color: 'mp-ic-indigo', desc: '查看、修改、停用或删除内置正则，并自由添加自定义正则规则。', defaultStatus: '正则引擎', defaultSummary: '默认正则可改可删' },
     { id: 'year_rules', cat: 'archive', kind: 'archiver', pluginKey: 'year_rules', name: '年份与日期规则', color: 'mp-ic-teal', desc: '设置旧资源直入待删除年份阈值、日期前缀格式，以及指定文件夹固定年份。', defaultStatus: '年份规则', defaultSummary: '年份阈值与目录定年' },
     { id: 'junk', cat: 'archive', kind: 'archiver', pluginKey: 'junk', name: '广告过滤与查重', color: 'mp-ic-rose', desc: '配置低质小视频体积阈值、广告关键词、广告后缀及 SHA1 查重策略。', defaultStatus: '过滤查重', defaultSummary: '广告黑名单与 SHA1' },
     { id: 'media_exts', cat: 'archive', kind: 'archiver', pluginKey: 'media_exts', name: '媒体文件类型', color: 'mp-ic-sky', desc: '自定义视频、图片、音频、压缩包 4 组识别扩展名白名单。', defaultStatus: '后缀配置', defaultSummary: '音视频/图片/压缩包后缀' },
@@ -201,7 +203,7 @@
             <button type="button" class="mp-u-pill active" data-cat="all">全部插件 (${UNIFIED_PLUGINS.length})</button>
             <button type="button" class="mp-u-pill" data-cat="storage">存储与连接 (2)</button>
             <button type="button" class="mp-u-pill" data-cat="ingest">采集与解压 (3)</button>
-            <button type="button" class="mp-u-pill" data-cat="archive">整理与归档 (8)</button>
+            <button type="button" class="mp-u-pill" data-cat="archive">整理与归档 (9)</button>
             <button type="button" class="mp-u-pill" data-cat="notify">通知与接入 (3)</button>
           </div>
           <input type="text" class="mp-u-search" id="mp-u-search" placeholder="搜索插件名称或功能..." />
@@ -548,7 +550,13 @@
     if (!slot) return;
     slot.innerHTML = '';
     let btns = [];
-    if (['categories', 'naming', 'year_rules', 'junk', 'media_exts'].includes(pluginKey)) {
+    if (pluginKey === 'regex_rules') {
+      btns = [
+        { label: '恢复默认正则', cls: 'btn btn-secondary', action: 'restore_default_regex' },
+        { label: '保存规则', cls: 'btn btn-secondary', action: 'save_rules' },
+        { label: '保存并重算当前方案', cls: 'btn btn-primary', action: 'save_recompute' }
+      ];
+    } else if (['categories', 'naming', 'year_rules', 'junk', 'media_exts'].includes(pluginKey)) {
       btns = [
         { label: '保存规则', cls: 'btn btn-secondary', action: 'save_rules' },
         { label: '保存并重算当前方案', cls: 'btn btn-primary', action: 'save_recompute' }
