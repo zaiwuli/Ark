@@ -43,6 +43,8 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 		return nil
 	}
 	cfg.Normalize()
+	planVideoExts := cfg.EffectiveVideoExts()
+	planImageExts := cfg.EffectiveImageExts()
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now()
@@ -114,9 +116,9 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 
 	// Group files by immediate parent directory relative path.
 	type dirGroup struct {
-		dirPath  string
-		dirCID   string
-		files    []SnapshotExportFile
+		dirPath string
+		dirCID  string
+		files   []SnapshotExportFile
 	}
 	groupsMap := make(map[string]*dirGroup)
 	var groupOrder []string
@@ -190,10 +192,13 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				dt = sdt
 			}
 		}
+		if forcedYear := cfg.MatchFolderYearOverride(rel); forcedYear > 0 {
+			dt.Year = forcedYear
+		}
 
 		// 2. Pre-2020 -> 待删除/2020年前旧资源/
 		if dt.HasYear() && dt.Year < cfg.DeleteBeforeYear {
-			cleaned := CleanName(rawForName, false, dt.YearMonth(), cfg.StripPrefixes)
+			cleaned := CleanNameWithOptions(rawForName, false, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := path.Join(deleteCatTarget, "2020年前旧资源", cleaned)
 			items = append(items, PlanItem{
 				ID: nextID(), PlanID: planID, ActionType: "delete", ExecPhase: 1,
@@ -202,7 +207,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 				Confidence: "high", ReviewRequired: false,
 				DecisionStatus: lockedOr(locked, "auto_ready"),
-				Rollbackable: true, ArkLocked: locked,
+				Rollbackable:   true, ArkLocked: locked,
 				RuleReason: fmt.Sprintf("年份 %d < %d，直入待删除", dt.Year, cfg.DeleteBeforeYear),
 			})
 			return
@@ -211,7 +216,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 		// 2b. Cross-root output SHA1 duplicate -> 待删除/重复文件/
 		if opts.OutputRootCID != "" && opts.OutputRootCID != rootCID && f.SHA1 != "" && len(opts.OutputSHA1Map) > 0 {
 			if existingDst, hit := opts.OutputSHA1Map[strings.ToLower(f.SHA1)]; hit {
-				cleaned := CleanName(rawForName, false, dt.YearMonth(), cfg.StripPrefixes)
+				cleaned := CleanNameWithOptions(rawForName, false, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 				dst := path.Join(deleteCatTarget, "重复文件", cleaned)
 				items = append(items, PlanItem{
 					ID: nextID(), PlanID: planID, ActionType: "delete", ExecPhase: 1,
@@ -220,7 +225,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 					FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 					Confidence: "high", ReviewRequired: false,
 					DecisionStatus: lockedOr(locked, "auto_ready"),
-					Rollbackable: true, ArkLocked: locked,
+					Rollbackable:   true, ArkLocked: locked,
 					RuleReason: fmt.Sprintf("SHA1 已存在于成品库：%s", existingDst), GroupKey: "dup_output_" + strings.ToLower(f.SHA1),
 				})
 				return
@@ -230,7 +235,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 		// 2c. In-plan SHA1 duplicate -> 待删除/重复文件/
 		if f.SHA1 != "" {
 			if kept, exists := seenFileSHA1[f.SHA1]; exists {
-				cleaned := CleanName(rawForName, false, dt.YearMonth(), cfg.StripPrefixes)
+				cleaned := CleanNameWithOptions(rawForName, false, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 				dst := path.Join(deleteCatTarget, "重复文件", cleaned)
 				items = append(items, PlanItem{
 					ID: nextID(), PlanID: planID, ActionType: "delete", ExecPhase: 1,
@@ -239,7 +244,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 					FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 					Confidence: "high", ReviewRequired: false,
 					DecisionStatus: lockedOr(locked, "auto_ready"),
-					Rollbackable: true, ArkLocked: locked,
+					Rollbackable:   true, ArkLocked: locked,
 					RuleReason: fmt.Sprintf("SHA1 与 %s 重复", kept), GroupKey: "dup_" + f.SHA1,
 				})
 				return
@@ -249,7 +254,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 
 		// 3 & 4. Dynamic categories by priority (custom keyword/ext, keyword_sub, archive)
 		if cat, sub, matched := matchDynamicCategory(rawForName, ext, activeCats); matched {
-			cleaned := CleanName(rawForName, false, dt.YearMonth(), cfg.StripPrefixes)
+			cleaned := CleanNameWithOptions(rawForName, false, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := buildDynamicDst(cat, sub, cleaned, dt)
 			act, phase, rb := resolveActionForItem(cat.DefaultAction, false)
 			if act == "trash" {
@@ -262,7 +267,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 				Confidence: "high", ReviewRequired: false,
 				DecisionStatus: lockedOr(locked, "auto_ready"),
-				Rollbackable: rb, ArkLocked: locked,
+				Rollbackable:   rb, ArkLocked: locked,
 				RuleReason: fmt.Sprintf("命中分类规则：%s", cat.Name),
 			})
 			return
@@ -270,7 +275,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 
 		// 5. Hotel video/image by date
 		if dt.HasYear() && dt.HasMonth() {
-			cleaned := CleanName(rawForName, false, dt.YearMonth(), cfg.StripPrefixes)
+			cleaned := CleanNameWithOptions(rawForName, false, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := path.Join(dateCatTarget, fmt.Sprintf("%04d年", dt.Year), dt.YearMonth(), cleaned)
 			reason := "酒店偷拍按年月归档"
 			if overrideShellName != "" {
@@ -283,13 +288,13 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 				Confidence: "high", ReviewRequired: false,
 				DecisionStatus: lockedOr(locked, "auto_ready"),
-				Rollbackable: true, ArkLocked: locked,
+				Rollbackable:   true, ArkLocked: locked,
 				RuleReason: reason,
 			})
 			return
 		}
 		if dt.HasYear() {
-			cleaned := CleanName(rawForName, false, dt.PrefixString(), cfg.StripPrefixes)
+			cleaned := CleanNameWithOptions(rawForName, false, dt.PrefixString(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := path.Join(dateCatTarget, fmt.Sprintf("%04d年", dt.Year), "未标注月份", cleaned)
 			items = append(items, PlanItem{
 				ID: nextID(), PlanID: planID, ActionType: "file_move", ExecPhase: 3,
@@ -298,14 +303,14 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 				Confidence: "medium", ReviewRequired: true, ReviewReason: "undated_desc",
 				DecisionStatus: lockedOr(locked, "pending_review"),
-				Rollbackable: true, ArkLocked: locked,
+				Rollbackable:   true, ArkLocked: locked,
 				RuleReason: "仅有年份无月份，待人工确认",
 			})
 			return
 		}
 
 		// 5b. Undated 3-way split
-		cleaned := CleanName(rawForName, false, "", cfg.StripPrefixes)
+		cleaned := CleanNameWithOptions(rawForName, false, "", cfg.StripPrefixes, cfg.CleanOptions)
 		bk := extractBatchKey(stem)
 		var sub, revReason, rReason string
 		switch {
@@ -334,7 +339,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 			FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 			Confidence: "low", ReviewRequired: true, ReviewReason: revReason,
 			DecisionStatus: lockedOr(locked, "pending_review"),
-			Rollbackable: true, ArkLocked: locked,
+			Rollbackable:   true, ArkLocked: locked,
 			RuleReason: rReason, GroupKey: bk,
 		})
 	}
@@ -355,9 +360,9 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 			if reason, isJunk := matchJunk(f, ext, cfg, junkSHA1, adExtSet); isJunk {
 				_ = reason
 				adFiles = append(adFiles, f)
-			} else if videoExts[ext] {
+			} else if planVideoExts[ext] {
 				videos = append(videos, f)
-			} else if imageExts[ext] {
+			} else if planImageExts[ext] {
 				images = append(images, f)
 			} else {
 				others = append(others, f)
@@ -387,7 +392,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 					FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: len(adFiles),
 					Confidence: "high", ReviewRequired: false,
 					DecisionStatus: lockedOr(locked, "auto_ready"),
-					Rollbackable: false, ArkLocked: locked,
+					Rollbackable:   false, ArkLocked: locked,
 					RuleReason: "单视频拆壳后残留空外壳，直删回收站",
 				})
 			}
@@ -411,7 +416,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 		sig := collectionSHA1Signature(append(append([]SnapshotExportFile{}, videos...), images...))
 		if sig != "" {
 			if keptDir, exists := seenFolderSHA1[sig]; exists {
-				cleanedDir := CleanName(folderName, true, "", cfg.StripPrefixes)
+				cleanedDir := CleanNameWithOptions(folderName, true, "", cfg.StripPrefixes, cfg.CleanOptions)
 				dst := path.Join(CatDelete, "重复合集", cleanedDir)
 				items = append(items, PlanItem{
 					ID: nextID(), PlanID: planID, ActionType: "delete", ExecPhase: 1,
@@ -420,7 +425,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 					FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: mediaCount,
 					Confidence: "high", ReviewRequired: false,
 					DecisionStatus: lockedOr(locked, "auto_ready"),
-					Rollbackable: true, ArkLocked: locked,
+					Rollbackable:   true, ArkLocked: locked,
 					RuleReason: fmt.Sprintf("合集媒体 SHA1 集合与 %s 完全一致", keptDir),
 					GroupKey:   "dupdir_" + sig,
 				})
@@ -431,9 +436,12 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 
 		// Determine collection date: folderName > child mode YYYY-MM > child earliest YYYY-MM.
 		dt := resolveCollectionDate(folderName, append(append([]SnapshotExportFile{}, videos...), images...))
+		if forcedYear := cfg.MatchFolderYearOverride(dir); forcedYear > 0 {
+			dt.Year = forcedYear
+		}
 
 		if dt.HasYear() && dt.Year < cfg.DeleteBeforeYear {
-			cleanedDir := CleanName(folderName, true, dt.YearMonth(), cfg.StripPrefixes)
+			cleanedDir := CleanNameWithOptions(folderName, true, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := path.Join(deleteCatTarget, "2020年前旧资源", cleanedDir)
 			items = append(items, PlanItem{
 				ID: nextID(), PlanID: planID, ActionType: "delete", ExecPhase: 1,
@@ -442,14 +450,14 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: mediaCount,
 				Confidence: "high", ReviewRequired: false,
 				DecisionStatus: lockedOr(locked, "auto_ready"),
-				Rollbackable: true, ArkLocked: locked,
+				Rollbackable:   true, ArkLocked: locked,
 				RuleReason: fmt.Sprintf("合集年份 %d < %d，直入待删除", dt.Year, cfg.DeleteBeforeYear),
 			})
 			continue
 		}
 
 		if cat, sub, matched := matchDynamicCategory(folderName, "", activeCats); matched {
-			cleanedDir := CleanName(folderName, true, dt.YearMonth(), cfg.StripPrefixes)
+			cleanedDir := CleanNameWithOptions(folderName, true, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := buildDynamicDst(cat, sub, cleanedDir, dt)
 			act, phase, rb := resolveActionForItem(cat.DefaultAction, true)
 			if act == "trash" {
@@ -462,14 +470,14 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: mediaCount,
 				Confidence: "high", ReviewRequired: false,
 				DecisionStatus: lockedOr(locked, "auto_ready"),
-				Rollbackable: rb, ArkLocked: locked,
+				Rollbackable:   rb, ArkLocked: locked,
 				RuleReason: fmt.Sprintf("合集命中分类规则：%s", cat.Name),
 			})
 			continue
 		}
 
 		if dt.HasYear() && dt.HasMonth() {
-			cleanedDir := CleanName(folderName, true, dt.YearMonth(), cfg.StripPrefixes)
+			cleanedDir := CleanNameWithOptions(folderName, true, dt.YearMonth(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := path.Join(dateCatTarget, fmt.Sprintf("%04d年", dt.Year), dt.YearMonth(), cleanedDir)
 			items = append(items, PlanItem{
 				ID: nextID(), PlanID: planID, ActionType: "folder_move", ExecPhase: 2,
@@ -478,14 +486,14 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: mediaCount,
 				Confidence: "high", ReviewRequired: false,
 				DecisionStatus: lockedOr(locked, "auto_ready"),
-				Rollbackable: true, ArkLocked: locked,
+				Rollbackable:   true, ArkLocked: locked,
 				RuleReason: fmt.Sprintf("合集整夹归档至 %s（跨月不拆散）", dt.YearMonth()),
 			})
 			continue
 		}
 
 		if dt.HasYear() {
-			cleanedDir := CleanName(folderName, true, dt.PrefixString(), cfg.StripPrefixes)
+			cleanedDir := CleanNameWithOptions(folderName, true, dt.PrefixString(), cfg.StripPrefixes, cfg.CleanOptions)
 			dst := path.Join(dateCatTarget, fmt.Sprintf("%04d年", dt.Year), "未标注月份", cleanedDir)
 			items = append(items, PlanItem{
 				ID: nextID(), PlanID: planID, ActionType: "folder_move", ExecPhase: 2,
@@ -494,13 +502,13 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 				FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: mediaCount,
 				Confidence: "medium", ReviewRequired: true, ReviewReason: "undated_desc",
 				DecisionStatus: lockedOr(locked, "pending_review"),
-				Rollbackable: true, ArkLocked: locked,
+				Rollbackable:   true, ArkLocked: locked,
 				RuleReason: "合集仅有年份无月份，待人工确认",
 			})
 			continue
 		}
 
-		cleanedDir := CleanName(folderName, true, "", cfg.StripPrefixes)
+		cleanedDir := CleanNameWithOptions(folderName, true, "", cfg.StripPrefixes, cfg.CleanOptions)
 		sub := "未标注日期_批次合集"
 		revReason := "undated_batch"
 		if hasChineseText(cleanedDir) {
@@ -515,7 +523,7 @@ func ComputePlanWithOptions(planID string, rootCID string, snap *SnapshotExport,
 			FID: g.dirCID, SrcCID: rootCID, IsDir: true, ChildCount: mediaCount,
 			Confidence: "low", ReviewRequired: true, ReviewReason: revReason,
 			DecisionStatus: lockedOr(locked, "pending_review"),
-			Rollbackable: true, ArkLocked: locked,
+			Rollbackable:   true, ArkLocked: locked,
 			RuleReason: "合集未标注日期，待人工确认",
 		})
 	}
@@ -653,7 +661,7 @@ func matchJunk(f SnapshotExportFile, ext string, cfg RuleConfig, junkSHA1 map[st
 			return fmt.Sprintf("命中广告关键词「%s」且体积 < %.0fMB", kw, cfg.AdKeywordMaxMB), true
 		}
 	}
-	if videoExts[ext] && cfg.SmallVideoMB > 0 && sizeMB > 0 && sizeMB < cfg.SmallVideoMB {
+	if cfg.EffectiveVideoExts()[ext] && cfg.SmallVideoMB > 0 && sizeMB > 0 && sizeMB < cfg.SmallVideoMB {
 		if len(cfg.SmallVideoDirs) == 0 {
 			return fmt.Sprintf("低质小视频（%.1fMB < %.0fMB）", sizeMB, cfg.SmallVideoMB), true
 		}
@@ -704,7 +712,7 @@ func makeTrashItem(id, planID string, f SnapshotExportFile, rel, reason string, 
 		FID: f.FID, SrcCID: f.CID, SHA1: f.SHA1, SizeBytes: f.Size,
 		Confidence: "high", ReviewRequired: false,
 		DecisionStatus: lockedOr(locked, "auto_ready"),
-		Rollbackable: false, ArkLocked: locked,
+		Rollbackable:   false, ArkLocked: locked,
 		RuleReason: reason,
 	}
 }

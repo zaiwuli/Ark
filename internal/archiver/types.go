@@ -169,26 +169,26 @@ type PlanSummary struct {
 }
 
 type PlanItem struct {
-	ID               string `json:"id"`
-	PlanID           string `json:"plan_id"`
-	ActionType       string `json:"action_type"` // file_move | folder_move | trash | cleanup | delete
-	ExecPhase        int    `json:"exec_phase"`  // 0=trash, 1=cleanup/delete, 2=folder_move, 3=file_move
-	Category         string `json:"category"`
-	SubBucket        string `json:"sub_bucket"`
-	SrcPath          string `json:"src_path"`
-	DstPath          string `json:"dst_path"`
-	SuggestedDstPath string `json:"suggested_dst_path"`
-	FID              string `json:"fid"`
-	SrcCID           string `json:"src_cid"`
-	SHA1             string `json:"sha1"`
-	SizeBytes        int64  `json:"size_bytes"`
-	IsDir            bool   `json:"is_dir"`
-	ChildCount       int    `json:"child_count"`
-	Confidence       string `json:"confidence"` // high | medium | low
-	ReviewRequired   bool   `json:"review_required"`
-	ReviewReason     string `json:"review_reason"`
-	DecisionStatus   string `json:"decision_status"` // auto_ready | pending_review | approved | skipped | executed | failed
-	Rollbackable     bool   `json:"rollbackable"`
+	ID               string        `json:"id"`
+	PlanID           string        `json:"plan_id"`
+	ActionType       string        `json:"action_type"` // file_move | folder_move | trash | cleanup | delete
+	ExecPhase        int           `json:"exec_phase"`  // 0=trash, 1=cleanup/delete, 2=folder_move, 3=file_move
+	Category         string        `json:"category"`
+	SubBucket        string        `json:"sub_bucket"`
+	SrcPath          string        `json:"src_path"`
+	DstPath          string        `json:"dst_path"`
+	SuggestedDstPath string        `json:"suggested_dst_path"`
+	FID              string        `json:"fid"`
+	SrcCID           string        `json:"src_cid"`
+	SHA1             string        `json:"sha1"`
+	SizeBytes        int64         `json:"size_bytes"`
+	IsDir            bool          `json:"is_dir"`
+	ChildCount       int           `json:"child_count"`
+	Confidence       string        `json:"confidence"` // high | medium | low
+	ReviewRequired   bool          `json:"review_required"`
+	ReviewReason     string        `json:"review_reason"`
+	DecisionStatus   string        `json:"decision_status"` // auto_ready | pending_review | approved | skipped | executed | failed
+	Rollbackable     bool          `json:"rollbackable"`
 	ArkLocked        bool          `json:"ark_locked"`
 	RuleReason       string        `json:"rule_reason"`
 	GroupKey         string        `json:"group_key"`
@@ -307,19 +307,111 @@ type AISuggestion struct {
 	GeneratedAt   int64   `json:"generated_at"`
 }
 
+type CleanOptions struct {
+	StripURLPrefix     *bool    `json:"strip_url_prefix,omitempty"`
+	StripEmoji         *bool    `json:"strip_emoji,omitempty"`
+	StripTodayMarker   *bool    `json:"strip_today_marker,omitempty"`
+	StripTrailingIndex *bool    `json:"strip_trailing_index,omitempty"`
+	StripMeaningless   *bool    `json:"strip_meaningless,omitempty"`
+	DatePrefixFormat   string   `json:"date_prefix_format,omitempty"` // auto | ym | year | none
+	CustomStripRegexes []string `json:"custom_strip_regexes,omitempty"`
+}
+
+func (o CleanOptions) ShouldStripURLPrefix() bool {
+	return o.StripURLPrefix == nil || *o.StripURLPrefix
+}
+func (o CleanOptions) ShouldStripEmoji() bool { return o.StripEmoji == nil || *o.StripEmoji }
+func (o CleanOptions) ShouldStripTodayMarker() bool {
+	return o.StripTodayMarker == nil || *o.StripTodayMarker
+}
+func (o CleanOptions) ShouldStripTrailingIndex() bool {
+	return o.StripTrailingIndex == nil || *o.StripTrailingIndex
+}
+func (o CleanOptions) ShouldStripMeaningless() bool {
+	return o.StripMeaningless == nil || *o.StripMeaningless
+}
+
+type FolderYearOverride struct {
+	Keyword string `json:"keyword"`
+	Year    int    `json:"year"`
+}
+
+type MediaExtensions struct {
+	Video   []string `json:"video,omitempty"`
+	Image   []string `json:"image,omitempty"`
+	Audio   []string `json:"audio,omitempty"`
+	Archive []string `json:"archive,omitempty"`
+}
+
+func DefaultVideoExts() []string {
+	return []string{".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".ts", ".m4v", ".rmvb", ".webm", ".mpg", ".mpeg"}
+}
+func DefaultImageExts() []string {
+	return []string{".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic"}
+}
+func DefaultAudioExts() []string {
+	return []string{".mp3", ".flac", ".wav", ".aac", ".m4a", ".ogg"}
+}
+func DefaultArchiveExts() []string {
+	return []string{".zip", ".rar", ".7z", ".tar", ".gz", ".001"}
+}
+
+func normalizeExtSlice(exts, fallback []string) []string {
+	src := exts
+	if len(src) == 0 {
+		src = fallback
+	}
+	seen := make(map[string]bool, len(src))
+	out := make([]string, 0, len(src))
+	for _, raw := range src {
+		e := strings.ToLower(strings.TrimSpace(raw))
+		if e == "" {
+			continue
+		}
+		if !strings.HasPrefix(e, ".") {
+			e = "." + e
+		}
+		if !seen[e] {
+			seen[e] = true
+			out = append(out, e)
+		}
+	}
+	if len(out) == 0 {
+		return append([]string(nil), fallback...)
+	}
+	return out
+}
+
+func extSliceToSet(exts []string) map[string]bool {
+	m := make(map[string]bool, len(exts))
+	for _, e := range exts {
+		e = strings.ToLower(strings.TrimSpace(e))
+		if e != "" {
+			if !strings.HasPrefix(e, ".") {
+				e = "." + e
+			}
+			m[e] = true
+		}
+	}
+	return m
+}
+
 type RuleConfig struct {
-	DeleteBeforeYear         int            `json:"delete_before_year"`
-	SmallVideoMB             float64        `json:"small_video_mb"`
-	SmallVideoDirs           []string       `json:"small_video_dirs"`
-	AuthorRules              []AuthorRule   `json:"author_rules"`
-	StripPrefixes            []string       `json:"strip_prefixes"`
-	AdExts                   []string       `json:"ad_exts"`
-	AdKeywords               []string       `json:"ad_keywords"`
-	AdKeywordMaxMB           float64        `json:"ad_keyword_max_mb"`
-	DedupKeepPolicy          string         `json:"dedup_keep_policy"` // cleanest | newest | oldest
-	DefaultOutputRootCID     string         `json:"default_output_root_cid"`
-	AutoCleanEmptyDateShells *bool          `json:"auto_clean_empty_date_shells"`
-	Categories               []CategoryRule `json:"categories"`
+	DeleteBeforeYear         int                  `json:"delete_before_year"`
+	SmallVideoMB             float64              `json:"small_video_mb"`
+	SmallVideoDirs           []string             `json:"small_video_dirs"`
+	AuthorRules              []AuthorRule         `json:"author_rules"`
+	StripPrefixes            []string             `json:"strip_prefixes"`
+	AdExts                   []string             `json:"ad_exts"`
+	AdKeywords               []string             `json:"ad_keywords"`
+	AdKeywordMaxMB           float64              `json:"ad_keyword_max_mb"`
+	DedupKeepPolicy          string               `json:"dedup_keep_policy"` // cleanest | newest | oldest
+	DefaultOutputRootCID     string               `json:"default_output_root_cid"`
+	AutoCleanEmptyDateShells *bool                `json:"auto_clean_empty_date_shells"`
+	Categories               []CategoryRule       `json:"categories"`
+	CleanOptions             CleanOptions         `json:"clean_options"`
+	FolderYearOverrides      []FolderYearOverride `json:"folder_year_overrides"`
+	MediaExtensions          MediaExtensions      `json:"media_extensions"`
 }
 
 type ScheduleConfig struct {
@@ -366,12 +458,12 @@ type SnapshotExportFile struct {
 }
 
 const (
-	CatHotel    = "酒店偷拍"
-	CatAuthor   = "大神约拍与私拍泄密"
-	CatArchive  = "压缩包"
-	CatPending  = "过渡待定"
-	CatCleanup  = "待清理"
-	CatDelete   = "待删除"
+	CatHotel   = "酒店偷拍"
+	CatAuthor  = "大神约拍与私拍泄密"
+	CatArchive = "压缩包"
+	CatPending = "过渡待定"
+	CatCleanup = "待清理"
+	CatDelete  = "待删除"
 )
 
 // Normalize ensures backward compatibility for legacy RuleConfig records without categories/ai_assist.
@@ -426,6 +518,79 @@ func (cfg *RuleConfig) Normalize() {
 	if cfg.AutoCleanEmptyDateShells == nil {
 		cfg.AutoCleanEmptyDateShells = boolPtr(true)
 	}
+	if cfg.CleanOptions.StripURLPrefix == nil {
+		cfg.CleanOptions.StripURLPrefix = boolPtr(true)
+	}
+	if cfg.CleanOptions.StripEmoji == nil {
+		cfg.CleanOptions.StripEmoji = boolPtr(true)
+	}
+	if cfg.CleanOptions.StripTodayMarker == nil {
+		cfg.CleanOptions.StripTodayMarker = boolPtr(true)
+	}
+	if cfg.CleanOptions.StripTrailingIndex == nil {
+		cfg.CleanOptions.StripTrailingIndex = boolPtr(true)
+	}
+	if cfg.CleanOptions.StripMeaningless == nil {
+		cfg.CleanOptions.StripMeaningless = boolPtr(true)
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.CleanOptions.DatePrefixFormat)) {
+	case "ym", "year", "none":
+		cfg.CleanOptions.DatePrefixFormat = strings.ToLower(strings.TrimSpace(cfg.CleanOptions.DatePrefixFormat))
+	default:
+		cfg.CleanOptions.DatePrefixFormat = "auto"
+	}
+	var cleanedRegexes []string
+	for _, rx := range cfg.CleanOptions.CustomStripRegexes {
+		rx = strings.TrimSpace(rx)
+		if rx != "" {
+			cleanedRegexes = append(cleanedRegexes, rx)
+		}
+	}
+	cfg.CleanOptions.CustomStripRegexes = cleanedRegexes
+
+	var validOverrides []FolderYearOverride
+	for _, ov := range cfg.FolderYearOverrides {
+		kw := strings.TrimSpace(ov.Keyword)
+		if kw != "" && ov.Year >= 1990 && ov.Year <= 2099 {
+			validOverrides = append(validOverrides, FolderYearOverride{Keyword: kw, Year: ov.Year})
+		}
+	}
+	cfg.FolderYearOverrides = validOverrides
+
+	cfg.MediaExtensions.Video = normalizeExtSlice(cfg.MediaExtensions.Video, DefaultVideoExts())
+	cfg.MediaExtensions.Image = normalizeExtSlice(cfg.MediaExtensions.Image, DefaultImageExts())
+	cfg.MediaExtensions.Audio = normalizeExtSlice(cfg.MediaExtensions.Audio, DefaultAudioExts())
+	cfg.MediaExtensions.Archive = normalizeExtSlice(cfg.MediaExtensions.Archive, DefaultArchiveExts())
+}
+
+func (cfg RuleConfig) EffectiveVideoExts() map[string]bool {
+	return extSliceToSet(normalizeExtSlice(cfg.MediaExtensions.Video, DefaultVideoExts()))
+}
+
+func (cfg RuleConfig) EffectiveImageExts() map[string]bool {
+	return extSliceToSet(normalizeExtSlice(cfg.MediaExtensions.Image, DefaultImageExts()))
+}
+
+func (cfg RuleConfig) EffectiveAudioExts() map[string]bool {
+	return extSliceToSet(normalizeExtSlice(cfg.MediaExtensions.Audio, DefaultAudioExts()))
+}
+
+func (cfg RuleConfig) EffectiveArchiveExts() map[string]bool {
+	return extSliceToSet(normalizeExtSlice(cfg.MediaExtensions.Archive, DefaultArchiveExts()))
+}
+
+func (cfg RuleConfig) MatchFolderYearOverride(pathStr string) int {
+	if len(cfg.FolderYearOverrides) == 0 || pathStr == "" {
+		return 0
+	}
+	lower := strings.ToLower(pathStr)
+	for _, ov := range cfg.FolderYearOverrides {
+		kw := strings.ToLower(strings.TrimSpace(ov.Keyword))
+		if kw != "" && ov.Year >= 1990 && ov.Year <= 2099 && strings.Contains(lower, kw) {
+			return ov.Year
+		}
+	}
+	return 0
 }
 
 func (cfg RuleConfig) ShouldAutoCleanEmptyDateShells() bool {

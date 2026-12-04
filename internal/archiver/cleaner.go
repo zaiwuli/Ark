@@ -100,8 +100,13 @@ func validYMD(y, m, d int) bool {
 	return y >= 1990 && y <= 2099 && m >= 1 && m <= 12 && d >= 1 && d <= 31
 }
 
-// CleanName normalizes a file or folder name according to Section 4.3 of the contract.
+// CleanName normalizes a file or folder name using default built-in cleaning options.
 func CleanName(rawName string, isDir bool, hintYM string, stripPrefixes []string) string {
+	return CleanNameWithOptions(rawName, isDir, hintYM, stripPrefixes, CleanOptions{})
+}
+
+// CleanNameWithOptions normalizes a file or folder name with customizable built-in cleaning rules.
+func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefixes []string, opts CleanOptions) string {
 	ext := ""
 	stem := strings.TrimSpace(rawName)
 	if !isDir {
@@ -128,17 +133,21 @@ func CleanName(rawName string, isDir bool, hintYM string, stripPrefixes []string
 		}
 	}
 
-	// 2. Strip URL prefixes iteratively.
-	for i := 0; i < 3; i++ {
-		next := reURLPrefix.ReplaceAllString(stem, "")
-		if next == stem {
-			break
+	// 2. Strip URL prefixes iteratively (if enabled).
+	if opts.ShouldStripURLPrefix() {
+		for i := 0; i < 3; i++ {
+			next := reURLPrefix.ReplaceAllString(stem, "")
+			if next == stem {
+				break
+			}
+			stem = strings.TrimSpace(next)
 		}
-		stem = strings.TrimSpace(next)
 	}
 
-	// 3. Strip Emoji & decorative symbols.
-	stem = stripEmojiAndDecor(stem)
+	// 3. Strip Emoji & decorative symbols (if enabled).
+	if opts.ShouldStripEmoji() {
+		stem = stripEmojiAndDecor(stem)
+	}
 
 	// 4. Strip redundant prefixes/tags.
 	for _, p := range stripPrefixes {
@@ -149,36 +158,67 @@ func CleanName(rawName string, isDir bool, hintYM string, stripPrefixes []string
 		stem = strings.ReplaceAll(stem, p, "")
 	}
 
+	// 4b. Apply user-defined custom strip regexes.
+	for _, rawRx := range opts.CustomStripRegexes {
+		rawRx = strings.TrimSpace(rawRx)
+		if rawRx == "" {
+			continue
+		}
+		if re, err := regexp.Compile(rawRx); err == nil {
+			stem = re.ReplaceAllString(stem, "")
+		}
+	}
+
 	// 5. Strip redundant dates & 【今日X-XX】 markers.
-	stem = reBracketToday.ReplaceAllString(stem, "")
-	stem = reTextToday.ReplaceAllString(stem, "")
-	if dt.HasYear() {
+	if opts.ShouldStripTodayMarker() {
+		stem = reBracketToday.ReplaceAllString(stem, "")
+		stem = reTextToday.ReplaceAllString(stem, "")
+	}
+	if dt.HasYear() && opts.DatePrefixFormat != "none" {
 		stem = reFullDateDash.ReplaceAllString(stem, "")
 		stem = reFullDate8.ReplaceAllString(stem, " ")
 		stem = reYearMonth.ReplaceAllString(stem, "")
 		stem = reYearOnly.ReplaceAllString(stem, " ")
 	}
-	if dt.HasMonth() && dt.HasDay() {
+	if dt.HasMonth() && dt.HasDay() && opts.DatePrefixFormat != "none" {
 		mmdd1 := fmt.Sprintf("%02d-%02d", dt.Month, dt.Day)
 		mmdd2 := fmt.Sprintf("%d-%d", dt.Month, dt.Day)
 		stem = strings.ReplaceAll(stem, mmdd1, "")
 		stem = strings.ReplaceAll(stem, mmdd2, "")
 	}
 
-	// 6. Strip trailing scraper suffixes _1 / (1).
+	// 6. Strip trailing scraper suffixes _1 / (1) (if enabled).
 	stem = strings.TrimSpace(stem)
-	stem = reTrailingIndex.ReplaceAllString(stem, "")
+	if opts.ShouldStripTrailingIndex() {
+		stem = reTrailingIndex.ReplaceAllString(stem, "")
+	}
 
 	// 7. Replace illegal Windows chars and tidy punctuation.
 	stem = reIllegalWinChar.ReplaceAllString(stem, " ")
 	stem = strings.Trim(stem, " _-.,·~")
 	stem = reMultiSpace.ReplaceAllString(stem, " ")
 
-	if reMeaningless.MatchString(stem) {
+	if opts.ShouldStripMeaningless() && reMeaningless.MatchString(stem) {
 		stem = ""
 	}
 
-	datePrefix := dt.PrefixString()
+	var datePrefix string
+	switch strings.ToLower(strings.TrimSpace(opts.DatePrefixFormat)) {
+	case "none":
+		datePrefix = ""
+	case "year":
+		if dt.HasYear() {
+			datePrefix = fmt.Sprintf("%04d", dt.Year)
+		}
+	case "ym":
+		if dt.HasYear() && dt.HasMonth() {
+			datePrefix = fmt.Sprintf("%04d-%02d", dt.Year, dt.Month)
+		} else if dt.HasYear() {
+			datePrefix = fmt.Sprintf("%04d", dt.Year)
+		}
+	default:
+		datePrefix = dt.PrefixString()
+	}
 	var finalStem string
 	switch {
 	case datePrefix != "" && stem != "":
