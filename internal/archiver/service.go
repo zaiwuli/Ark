@@ -16,13 +16,13 @@ import (
 )
 
 var (
-	ErrJobBusy           = errors.New("JOB_BUSY")
-	ErrArkOrganizeBusy   = errors.New("ARK_ORGANIZE_BUSY")
-	ErrArkCircuitOpen    = errors.New("ARK_P115_CIRCUIT_OPEN")
-	ErrDryRunRequired    = errors.New("DRY_RUN_REQUIRED")
-	ErrItemArkLocked     = errors.New("ITEM_ARK_LOCKED")
-	ErrTrashConfirmReq   = errors.New("TRASH_CONFIRM_REQUIRED")
-	ErrValidation        = errors.New("VALIDATION_ERROR")
+	ErrJobBusy         = errors.New("JOB_BUSY")
+	ErrArkOrganizeBusy = errors.New("ARK_ORGANIZE_BUSY")
+	ErrArkCircuitOpen  = errors.New("ARK_P115_CIRCUIT_OPEN")
+	ErrDryRunRequired  = errors.New("DRY_RUN_REQUIRED")
+	ErrItemArkLocked   = errors.New("ITEM_ARK_LOCKED")
+	ErrTrashConfirmReq = errors.New("TRASH_CONFIRM_REQUIRED")
+	ErrValidation      = errors.New("VALIDATION_ERROR")
 )
 
 // P115Operator abstracts the 115 operations used by archiver so unit tests can mock /rb/delete & move/rename.
@@ -118,10 +118,10 @@ func (s *Service) CancelRun(runID string) bool {
 
 func (s *Service) GetStatus(ctx context.Context, authenticated bool) StatusResponse {
 	resp := StatusResponse{
-		App:        "Ark Archiver",
-		Version:    AppVersion,
-		ListenAddr: s.cfg.ListenAddr,
-		ArkBaseURL: s.cfg.ArkBaseURL,
+		App:         "Ark Archiver",
+		Version:     AppVersion,
+		ListenAddr:  s.cfg.ListenAddr,
+		ArkBaseURL:  s.cfg.ArkBaseURL,
 		ActiveRunID: s.ActiveRunID(),
 		Auth: AuthStatus{
 			NoAuthMode:    s.cfg.NoAuth,
@@ -601,7 +601,7 @@ func applyDecision(it *PlanItem, req ItemDecisionRequest, rules RuleConfig) erro
 		it.Rollbackable = true
 		base := path.Base(it.SrcPath)
 		if req.CustomName != "" {
-			base = CleanName(req.CustomName, it.IsDir, req.YearMonth, rules.StripPrefixes)
+			base = CleanNameWithOptions(req.CustomName, it.IsDir, req.YearMonth, rules.StripPrefixes, rules.CleanOptions)
 		}
 		it.DstPath = path.Join(CatDelete, "人工确认待删", base)
 		it.DecisionStatus = "approved"
@@ -614,7 +614,7 @@ func applyDecision(it *PlanItem, req ItemDecisionRequest, rules RuleConfig) erro
 		it.Rollbackable = true
 		base := path.Base(it.SrcPath)
 		if req.CustomName != "" {
-			base = CleanName(req.CustomName, it.IsDir, req.YearMonth, rules.StripPrefixes)
+			base = CleanNameWithOptions(req.CustomName, it.IsDir, req.YearMonth, rules.StripPrefixes, rules.CleanOptions)
 		}
 		it.DstPath = path.Join(CatCleanup, base)
 		it.DecisionStatus = "approved"
@@ -640,7 +640,7 @@ func applyDecision(it *PlanItem, req ItemDecisionRequest, rules RuleConfig) erro
 		if req.CustomName != "" {
 			rawName = req.CustomName
 		}
-		cleaned := CleanName(rawName, it.IsDir, req.YearMonth, rules.StripPrefixes)
+		cleaned := CleanNameWithOptions(rawName, it.IsDir, req.YearMonth, rules.StripPrefixes, rules.CleanOptions)
 		switch it.Category {
 		case CatHotel:
 			if len(req.YearMonth) == 7 {
@@ -1304,7 +1304,7 @@ func (s *Service) PreviewName(ctx context.Context, planID, rawName, yearMonth st
 		rules = DefaultRuleConfig()
 	}
 	isDir := filepath.Ext(strings.TrimSpace(rawName)) == ""
-	return CleanName(rawName, isDir, yearMonth, rules.StripPrefixes), nil
+	return CleanNameWithOptions(rawName, isDir, yearMonth, rules.StripPrefixes, rules.CleanOptions), nil
 }
 
 func (s *Service) SyncOutputIndex(ctx context.Context, req OutputIndexSyncRequest) (OutputIndexSyncResponse, error) {

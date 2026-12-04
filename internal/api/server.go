@@ -178,9 +178,13 @@ func (s *Server) registerRoutes() {
 					raw = bytes.Replace(raw, []byte("</head>"), []byte("  <link rel=\"stylesheet\" href=\"/mp_unified.css\" />\n</head>"), 1)
 				}
 				if !bytes.Contains(raw, []byte("archiver_logs.js")) {
-					raw = bytes.Replace(raw, []byte("</body>"), []byte("  <script src=\"/archiver_logs.js\"></script>\n  <script src=\"/mp_unified.js\"></script>\n</body>"), 1)
+					raw = bytes.Replace(raw, []byte("</body>"), []byte("  <script src=\"/archiver_logs.js\"></script>\n</body>"), 1)
+				}
+				if !bytes.Contains(raw, []byte("mp_unified.js")) {
+					raw = bytes.Replace(raw, []byte("</body>"), []byte("  <script src=\"/mp_unified.js\"></script>\n</body>"), 1)
 				}
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 				w.WriteHeader(http.StatusOK)
 				_, _ = w.Write(raw)
 				return

@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -123,10 +124,11 @@ func (s *Server) registerRoutes() {
 		if !bytes.Contains(indexBytes, []byte("mp_redesign.css")) {
 			indexBytes = bytes.Replace(indexBytes, []byte("</head>"), []byte("  <link rel=\"stylesheet\" href=\"mp_redesign.css\" />\n</head>"), 1)
 		}
-		if !bytes.Contains(indexBytes, []byte("mp_redesign.js")) {
+		if !bytes.Contains(indexBytes, []byte("live_ux.js")) {
 			indexBytes = bytes.Replace(indexBytes, []byte("</body>"), []byte("  <script src=\"live_ux.js\"></script>\n  <script src=\"mp_redesign.js\"></script>\n</body>"), 1)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(indexBytes)
 	})
@@ -476,6 +478,28 @@ func (s *Server) handlePutRules(w http.ResponseWriter, r *http.Request) {
 	for _, c := range cfg.Categories {
 		if strings.Contains(c.Name, "..") || strings.Contains(c.TargetPath, "..") {
 			writeErr(w, http.StatusBadRequest, "VALIDATION_ERROR", "category name/target_path cannot contain ..")
+			return
+		}
+	}
+	if cfg.CleanOptions.RegexRules != nil {
+		for _, rx := range *cfg.CleanOptions.RegexRules {
+			pat := strings.TrimSpace(rx.Pattern)
+			if pat == "" {
+				continue
+			}
+			if _, err := regexp.Compile(pat); err != nil {
+				writeErr(w, http.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("invalid regex rule %q: %v", rx.Name, err))
+				return
+			}
+		}
+	}
+	for _, rawRx := range cfg.CleanOptions.CustomStripRegexes {
+		pat := strings.TrimSpace(rawRx)
+		if pat == "" {
+			continue
+		}
+		if _, err := regexp.Compile(pat); err != nil {
+			writeErr(w, http.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("invalid custom regex %q: %v", pat, err))
 			return
 		}
 	}
