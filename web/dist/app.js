@@ -14,6 +14,7 @@ const state = {
   archiverLoaded: false,
 };
 
+window.__arkSyncTab = (t) => { state.tab = t; };
 const TAB_TITLES = {
   tasks: '任务中心',
   import: '离线导入',
@@ -116,8 +117,8 @@ const ERROR_CODE_ZH = {
   SEED_CLEANUP_FAILED: '种子下载成功，但后置清理未完成',
   SEED_RESOURCE_DIRECTORY_NOT_UNIQUE: '云端未找到唯一的种子同名资源目录，为防误删已停止清理',
   UNSAFE_SEED_ROOT: '目标目录属于受保护根目录，已拒绝清理',
-  CLOUD_ROOT_REQUIRED: '请先在「系统设置 → 115 与云目录」初始化云根目录',
-  '115_CONNECTION_REQUIRED': '请先在「系统设置 → 115 与云目录」配置 115 Cookie',
+  CLOUD_ROOT_REQUIRED: '请先在「插件中心 → 115 网盘连接」初始化云根目录',
+  '115_CONNECTION_REQUIRED': '请先在「插件中心 → 115 网盘连接」配置 115 Cookie',
   NO_LINKS: '未识别到有效的磁链、电驴或 HTTP/FTP 链接',
   INVALID_TORRENT: '种子文件格式无效或内容不完整',
   TORRENT_V2_UNSUPPORTED: '暂不支持纯 BT v2 种子，请使用 BT v1 或混合种子',
