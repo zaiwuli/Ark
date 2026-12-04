@@ -1,0 +1,183 @@
+/* Ark Archiver UX Simplification & Readability Upgrade */
+
+/* 1. Larger, more comfortable typography & form controls */
+.field {
+  gap: 6px;
+}
+.field-label {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--color-foreground) !important;
+  line-height: 1.4;
+}
+.field-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+  margin-top: 2px;
+}
+.input,
+.select {
+  min-height: 38px;
+  font-size: 13.5px;
+  padding: 0 12px;
+}
+.textarea {
+  font-size: 13.5px;
+  line-height: 1.6;
+  padding: 10px 12px;
+}
+
+/* 2. Spacious, touch-friendly segmented tabs (Rules & Schedules) */
+.seg-control {
+  padding: 4px !important;
+  gap: 4px !important;
+  border-radius: 10px !important;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg-control::-webkit-scrollbar {
+  display: none;
+}
+.seg-btn {
+  min-height: 36px !important;
+  padding: 0 15px !important;
+  font-size: 13.5px !important;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.seg-btn.active {
+  font-weight: 600;
+}
+
+/* 3. Spacious rule panes instead of cramped 3-column tiny boxes */
+#view-rules .card {
+  padding: 20px;
+}
+#view-rules .card-header {
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+#rules-pane-naming,
+#rules-pane-junk,
+#rules-pane-categories,
+#rules-pane-ai {
+  gap: 18px;
+}
+#rules-pane-junk .form-grid-3 {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+#rules-pane-junk .form-grid-2 {
+  gap: 16px;
+}
+
+/* 4. Centralized "默认目录与常用目录" setup card */
+.output-lib-strip {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  padding: 16px 18px !important;
+  border-radius: 12px !important;
+  background: var(--surface-elevated, var(--color-card)) !important;
+  border: 1px solid var(--color-border-subtle) !important;
+}
+.ux-dir-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ux-dir-card-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--color-foreground);
+}
+.ux-dir-card-sub {
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+  margin-top: 2px;
+}
+.ux-dir-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .ux-dir-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.ux-cid-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+  font-family: var(--font-mono);
+}
+
+/* 5. Collapsible Advanced Options in New Scan & Schedule modals */
+details.ux-adv-box {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  background: var(--surface-subtle, rgba(148, 163, 184, 0.05));
+  padding: 10px 14px;
+}
+details.ux-adv-box > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+  user-select: none;
+}
+details.ux-adv-box > summary::-webkit-details-marker {
+  display: none;
+}
+details.ux-adv-box > summary::after {
+  content: '展开 ▾';
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+details.ux-adv-box[open] > summary {
+  color: var(--color-foreground);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+details.ux-adv-box[open] > summary::after {
+  content: '收起 ▴';
+}
+.ux-adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Hidden helper for conditional manual CID inputs */
+.ux-hidden {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  #view-rules .card {
+    padding: 14px;
+  }
+  .seg-btn {
+    min-height: 36px !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+  }
+}
