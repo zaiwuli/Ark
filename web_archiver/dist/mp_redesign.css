@@ -734,3 +734,5 @@ body.mp-unified-mode-plugin #mp-plugin-modal {
     padding: 16px 14px !important;
   }
 }
+.mp-icon-indigo { background: linear-gradient(135deg, #6366f1, #4f46e5); }
+.mp-icon-cyan   { background: linear-gradient(135deg, #0ea5e9, #0284c7); }

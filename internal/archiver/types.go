@@ -362,6 +362,7 @@ type CleanOptions struct {
 	DatePrefixFormat   string       `json:"date_prefix_format,omitempty"` // auto | ym | year | none
 	CustomStripRegexes []string     `json:"custom_strip_regexes,omitempty"`
 	RegexRules         *[]RegexRule `json:"regex_rules,omitempty"`
+	ForcedYear         int          `json:"-"`
 }
 
 func (o CleanOptions) ShouldStripURLPrefix() bool {
@@ -515,7 +516,7 @@ const (
 
 // Normalize ensures backward compatibility for legacy RuleConfig records without categories/ai_assist.
 func (cfg *RuleConfig) Normalize() {
-	if cfg.DeleteBeforeYear <= 0 {
+	if cfg.DeleteBeforeYear < 1990 || cfg.DeleteBeforeYear > 2099 {
 		cfg.DeleteBeforeYear = 2020
 	}
 	if cfg.DedupKeepPolicy == "" {
@@ -586,7 +587,7 @@ func (cfg *RuleConfig) Normalize() {
 	default:
 		cfg.CleanOptions.DatePrefixFormat = "auto"
 	}
-	var cleanedRegexes []string
+	cleanedRegexes := make([]string, 0)
 	for _, rx := range cfg.CleanOptions.CustomStripRegexes {
 		rx = strings.TrimSpace(rx)
 		if rx != "" {
@@ -650,7 +651,7 @@ func (cfg *RuleConfig) Normalize() {
 		cfg.CleanOptions.RegexRules = &filtered
 	}
 
-	var validOverrides []FolderYearOverride
+	validOverrides := make([]FolderYearOverride, 0)
 	for _, ov := range cfg.FolderYearOverrides {
 		kw := strings.TrimSpace(ov.Keyword)
 		if kw != "" && ov.Year >= 1990 && ov.Year <= 2099 {

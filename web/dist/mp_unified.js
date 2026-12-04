@@ -80,7 +80,7 @@
     const frame = $('archiver-frame');
     if (!frame) return;
     if (!frame.getAttribute('src') || !frame.getAttribute('src').includes('unified=1')) {
-      if (window.state) window.state.archiverLoaded = true;
+      archiverReady = false;
       pendingFrameMessages.push(payload);
       frame.src = `/archiver/?embed=1&unified=1&theme=${encodeURIComponent(getTheme())}`;
       return;
@@ -198,10 +198,10 @@
         <div class="mp-u-toolbar">
           <div class="mp-u-pills" id="mp-u-pills">
             <button type="button" class="mp-u-pill active" data-cat="all">全部插件 (${UNIFIED_PLUGINS.length})</button>
-            <button type="button" class="mp-u-pill" data-cat="storage">存储与连接 (2)</button>
-            <button type="button" class="mp-u-pill" data-cat="ingest">采集与解压 (3)</button>
-            <button type="button" class="mp-u-pill" data-cat="archive">整理与归档 (9)</button>
-            <button type="button" class="mp-u-pill" data-cat="notify">通知与接入 (3)</button>
+            <button type="button" class="mp-u-pill" data-cat="storage">存储与连接 (${UNIFIED_PLUGINS.filter(p => p.cat === 'storage').length})</button>
+            <button type="button" class="mp-u-pill" data-cat="ingest">采集与解压 (${UNIFIED_PLUGINS.filter(p => p.cat === 'ingest').length})</button>
+            <button type="button" class="mp-u-pill" data-cat="archive">整理与归档 (${UNIFIED_PLUGINS.filter(p => p.cat === 'archive').length})</button>
+            <button type="button" class="mp-u-pill" data-cat="notify">通知与接入 (${UNIFIED_PLUGINS.filter(p => p.cat === 'notify').length})</button>
           </div>
           <input type="text" class="mp-u-search" id="mp-u-search" placeholder="搜索插件名称或功能..." />
         </div>
@@ -412,6 +412,10 @@
 
   function unifiedSwitchTab(utab) {
     currentUnifiedTab = utab;
+    inPluginSubpage = false;
+    if (window.location.hash.startsWith('#plugin/')) {
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+    }
     parkActiveArkPane();
     document.body.classList.remove('mp-mode-archiver', 'mp-mode-storage', 'mp-mode-plugin-frame', 'mp-mode-ark-plugin', 'tab-archiver');
     document.querySelectorAll('.nav-item, .m-tab').forEach((n) => {
@@ -467,9 +471,7 @@
       archiverReady = true;
       flushPendingFrameMessages();
     } else if (data.type === 'ark-unified-back' || data.type === 'ark-unified-plugin-closed') {
-      if (document.body.classList.contains('mp-mode-plugin-frame')) {
-        unifiedSwitchTab('plugins');
-      }
+      returnFromPluginPage(false);
     } else if (data.type === 'ark-unified-meta') {
       if (typeof data.pendingCount === 'number') {
         const badge = $('mp-nav-review-count');
@@ -488,13 +490,7 @@
   function boot() {
     ensureUnifiedDOM();
     renderUnifiedPlugins();
-    const frame = $('archiver-frame');
-    if (frame) {
-      frame.addEventListener('load', () => {
-        archiverReady = true;
-        flushPendingFrameMessages();
-      });
-    }
+
   }
 
   if (document.readyState === 'loading') {
@@ -537,9 +533,20 @@
       btn.type = 'button';
       btn.className = item.cls;
       btn.textContent = item.label;
+      const origTarget = document.querySelector(item.sel);
+      if (origTarget && typeof MutationObserver !== 'undefined') {
+        const syncState = () => {
+          btn.disabled = !!origTarget.disabled;
+          if (origTarget.id === 'src-submit-btn' && origTarget.textContent.trim()) {
+            btn.textContent = origTarget.textContent.trim();
+          }
+        };
+        syncState();
+        new MutationObserver(syncState).observe(origTarget, { attributes: true, childList: true, characterData: true, subtree: true });
+      }
       btn.addEventListener('click', () => {
         const target = document.querySelector(item.sel);
-        if (target) target.click();
+        if (target && !target.disabled) target.click();
       });
       slot.appendChild(btn);
     });
@@ -647,5 +654,25 @@
       }
     }, { passive: true });
   })();
+
+
+  /* === Audit Fixes: Live Theme Sync, triggerArchiverScan, and openSettingsStatus === */
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      const frame = $('archiver-frame');
+      if (frame && frame.getAttribute('src') && archiverReady) {
+        sendToArchiver({ type: 'ark-theme', theme: getTheme() });
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  window.triggerArchiverScan = function () {
+    if (currentUnifiedTab !== 'workbench') unifiedSwitchTab('workbench');
+    sendToArchiver({ type: 'ark-archiver-open-scan' });
+  };
+
+  window.openSettingsStatus = function () {
+    unifiedSwitchTab('maintenance');
+  };
 
 })();

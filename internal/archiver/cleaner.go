@@ -133,7 +133,12 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 		}
 	}
 
-	// 2. Strip URL prefixes iteratively (only when legacy mode without explicit RegexRules).
+	if opts.ForcedYear >= 1990 && opts.ForcedYear <= 2099 {
+		dt.Year = opts.ForcedYear
+	}
+	dateFmt := strings.ToLower(strings.TrimSpace(opts.DatePrefixFormat))
+
+	// 2. Strip URL prefixes iteratively (before Emoji & stripPrefixes in both legacy and RegexRules modes).
 	if opts.RegexRules == nil && opts.ShouldStripURLPrefix() {
 		for i := 0; i < 3; i++ {
 			next := reURLPrefix.ReplaceAllString(stem, "")
@@ -141,6 +146,20 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 				break
 			}
 			stem = strings.TrimSpace(next)
+		}
+	} else if opts.RegexRules != nil {
+		for _, r := range *opts.RegexRules {
+			if r.Enabled && r.ID == "builtin_url_prefix" && strings.TrimSpace(r.Pattern) != "" {
+				if re, err := regexp.Compile(r.Pattern); err == nil {
+					for pass := 0; pass < 3; pass++ {
+						next := strings.TrimSpace(re.ReplaceAllString(stem, ""))
+						if next == stem {
+							break
+						}
+						stem = next
+					}
+				}
+			}
 		}
 	}
 
@@ -161,7 +180,7 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 	// 4b. Apply editable RegexRules (if configured) or legacy custom strip regexes.
 	if opts.RegexRules != nil {
 		for _, r := range *opts.RegexRules {
-			if !r.Enabled || r.Mode == "meaningless" || strings.TrimSpace(r.Pattern) == "" {
+			if !r.Enabled || r.Mode == "meaningless" || r.ID == "builtin_url_prefix" || r.ID == "builtin_trailing_index" || strings.TrimSpace(r.Pattern) == "" {
 				continue
 			}
 			if re, err := regexp.Compile(r.Pattern); err == nil {
@@ -195,13 +214,13 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 		stem = reBracketToday.ReplaceAllString(stem, "")
 		stem = reTextToday.ReplaceAllString(stem, "")
 	}
-	if dt.HasYear() && opts.DatePrefixFormat != "none" {
+	if dt.HasYear() && dateFmt != "none" {
 		stem = reFullDateDash.ReplaceAllString(stem, "")
 		stem = reFullDate8.ReplaceAllString(stem, " ")
 		stem = reYearMonth.ReplaceAllString(stem, "")
 		stem = reYearOnly.ReplaceAllString(stem, " ")
 	}
-	if dt.HasMonth() && dt.HasDay() && opts.DatePrefixFormat != "none" {
+	if dt.HasMonth() && dt.HasDay() && dateFmt != "none" {
 		mmdd1 := fmt.Sprintf("%02d-%02d", dt.Month, dt.Day)
 		mmdd2 := fmt.Sprintf("%d-%d", dt.Month, dt.Day)
 		stem = strings.ReplaceAll(stem, mmdd1, "")
@@ -241,7 +260,7 @@ func CleanNameWithOptions(rawName string, isDir bool, hintYM string, stripPrefix
 	}
 
 	var datePrefix string
-	switch strings.ToLower(strings.TrimSpace(opts.DatePrefixFormat)) {
+	switch dateFmt {
 	case "none":
 		datePrefix = ""
 	case "year":

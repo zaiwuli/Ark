@@ -473,3 +473,25 @@ body.mp-mode-ark-plugin .content {
     padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* 10. Audit Fixes: Mobile Iframe Flex Height, Sticky Backbar Offset, Hide Scan Btn in Plugin Mode */
+body.mp-mode-plugin-frame #btn-archiver-scan,
+body.mp-mode-ark-plugin #btn-archiver-scan {
+  display: none !important;
+}
+#view-ark-plugin .mp-plugin-backbar {
+  top: 56px;
+  z-index: 15;
+}
+@media (max-width: 820px) {
+  body.mp-mode-archiver #view-archiver,
+  body.mp-mode-storage #view-archiver,
+  body.mp-mode-plugin-frame #view-archiver {
+    overflow: hidden !important;
+  }
+  #view-archiver .archiver-frame {
+    flex: 1 1 auto !important;
+    height: 0 !important;
+    min-height: 0 !important;
+  }
+}
