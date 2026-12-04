@@ -332,6 +332,21 @@
         stat: mode,
       };
     }
+    if (key === 'regex_rules') {
+      const rx = (cachedRules && cachedRules.clean_options && Array.isArray(cachedRules.clean_options.regex_rules)) ? cachedRules.clean_options.regex_rules : [];
+      const enabled = rx.filter((r) => r.enabled !== false).length;
+      return { badge: `${enabled} / ${rx.length} 条启用`, badgeCls: enabled > 0 ? 'badge-ok' : 'badge-neutral', stat: '默认正则可修改或删除' };
+    }
+    if (key === 'year_rules') {
+      const yr = (cachedRules && cachedRules.delete_before_year) || 2020;
+      const ov = (cachedRules && Array.isArray(cachedRules.folder_year_overrides)) ? cachedRules.folder_year_overrides.length : 0;
+      return { badge: `阈值 ${yr} 年`, badgeCls: 'badge-info', stat: ov > 0 ? `已指定 ${ov} 个目录固定年份` : '旧片年份线与日期前缀' };
+    }
+    if (key === 'media_exts') {
+      const me = (cachedRules && cachedRules.media_extensions) || {};
+      const vc = Array.isArray(me.video) ? me.video.length : 12;
+      return { badge: `${vc} 种视频后缀`, badgeCls: 'badge-info', stat: '视频 / 图片 / 音频 / 压缩包' };
+    }
     return { badge: 'Prompt / JSON', badgeCls: 'badge-info', stat: '支持目录采样与方案导入' };
   }
 
@@ -412,7 +427,7 @@
           <button type="button" class="btn btn-primary btn-sm" id="mp-foot-new-sched">+ 新建定时任务</button>
         </div>`;
       $('mp-foot-new-sched').addEventListener('click', () => {
-        const b = $('btn-open-schedule-create');
+        const b = $('btn-new-schedule');
         if (b) b.click();
       });
       // Ensure latest schedules are loaded
@@ -886,13 +901,15 @@
   }
 
   // Observe fetch mutations to keep Plugin Wall & Storage Center fresh
+  let mpRulesPopulated = false;
   const origFetch = window.fetch.bind(window);
   window.fetch = async function mpFetch(input, init) {
     let nextInit = init;
     try {
       const url = typeof input === 'string' ? input : (input && input.url) || '';
       const method = (init && init.method) ? String(init.method).toUpperCase() : 'GET';
-      if (method === 'PUT' && /\/api\/v1\/rules(?:\?|$)/.test(url) && init && typeof init.body === 'string') {
+      const skipMerge = !!(init && init.headers && (init.headers['X-MP-Partial-Save'] === '1'));
+      if (method === 'PUT' && /\/api\/v1\/rules(?:\?|$)/.test(url) && init && typeof init.body === 'string' && mpRulesPopulated && !skipMerge) {
         const parsed = JSON.parse(init.body);
         const extra = collectEditableBuiltinRules();
         nextInit = Object.assign({}, init, { body: JSON.stringify(Object.assign({}, parsed, extra)) });
@@ -905,7 +922,13 @@
       if (resp.ok && method === 'GET' && /\/api\/v1\/rules(?:\?|$)/.test(url)) {
         resp.clone().json().then((d) => {
           const r = d && (d.rules || d.data || d);
-          if (r) populateEditableBuiltinRules(r);
+          if (r) {
+            const editingRules = document.body.classList.contains('mp-unified-mode-plugin') && mpRulesPopulated;
+            if (!editingRules) {
+              populateEditableBuiltinRules(r);
+              mpRulesPopulated = true;
+            }
+          }
         }).catch(() => {});
       }
     } catch {}
@@ -929,6 +952,7 @@
     mountEditableBuiltinRules();
     organizeSplitPluginPanes();
     mountRegexPluginPane();
+    if (isUnifiedEmbed && window.parent !== window) { try { window.parent.postMessage({ type: 'ark-unified-ready' }, window.location.origin); } catch {} }
     mountUnifiedWorkbenchBar();
     mountStorageCenter();
     initModalEnhancements();
@@ -988,11 +1012,11 @@
       const pluginsMeta = {};
       document.querySelectorAll('#mp-plugin-grid [data-mp-plugin]').forEach((card) => {
         const key = card.dataset.mpPlugin;
-        const badge = card.querySelector('.mp-plugin-badge');
-        const foot = card.querySelector('.mp-plugin-foot span');
+        const badge = card.querySelector('.badge');
+        const foot = card.querySelector('.mp-plugin-stat');
         pluginsMeta[key] = {
           badge: badge ? badge.textContent.trim() : '',
-          muted: badge ? badge.classList.contains('muted') : false,
+          muted: badge ? badge.classList.contains('badge-neutral') : false,
           summary: foot ? foot.textContent.trim() : ''
         };
       });
@@ -1028,7 +1052,7 @@
         const map = {
           save_rules: 'btn-rules-save',
           save_recompute: 'btn-rules-save-recompute',
-          new_schedule: 'btn-open-schedule-create',
+          new_schedule: 'btn-new-schedule',
           fold_preset: 'btn-ark-da-preset7',
           fold_preview: 'btn-ark-da-preview',
           fold_save: 'btn-ark-da-save',
@@ -1191,8 +1215,6 @@
       if (!el) return [];
       return String(el.value || '').split(/[\r\n,，]+/).map((s) => s.trim()).filter(Boolean);
     };
-    const regexEl = $('mp-co-regexes');
-    const regexes = regexEl ? String(regexEl.value || '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean) : [];
     const overrides = [];
     document.querySelectorAll('#mp-year-override-list .mp-year-row').forEach((row) => {
       const kw = (row.querySelector('[data-yo-kw]')?.value || '').trim();
@@ -1444,9 +1466,17 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const subModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden)'))
+          .filter((m) => m.id !== 'mp-plugin-modal');
+        if (subModals.length > 0) {
+          subModals.forEach((m) => m.classList.add('hidden'));
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
         notifyParentBack();
       }
-    });
+    }, true);
 
     let sx = 0, sy = 0, tracking = false;
     document.addEventListener('touchstart', (e) => {
