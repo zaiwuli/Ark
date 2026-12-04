@@ -898,6 +898,17 @@ code { font-family: var(--font-mono); font-size: 12px; padding: 2px 6px; border-
 }
 
 /* Embedded Archiver Tab */
+.archiver-only {
+  display: none;
+}
+body.tab-archiver #poll-btn,
+body.tab-archiver #btn-new-offline,
+body.tab-archiver .live-chip {
+  display: none;
+}
+body.tab-archiver .archiver-only {
+  display: inline-flex;
+}
 body.tab-archiver {
   overflow: hidden;
 }

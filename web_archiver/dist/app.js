@@ -2795,6 +2795,9 @@
           applyTheme(e.data.theme);
         } else if (e.data.type === 'ark-archiver-activate') {
           loadStatus();
+        } else if (e.data.type === 'ark-archiver-open-scan') {
+          const btn = $('btn-open-scan');
+          if (btn) btn.click();
         }
       });
     }

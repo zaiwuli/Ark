@@ -1551,10 +1551,16 @@ a.btn { text-decoration: none; }
 .embed-subtabs {
   display: none;
 }
+html.is-embedded body {
+  background-color: transparent;
+  background-image: none;
+}
 html.is-embedded .sidebar,
 html.is-embedded .mobile-nav,
 html.is-embedded .mobile-brand-logo,
-html.is-embedded #btn-theme-toggle {
+html.is-embedded #btn-theme-toggle,
+html.is-embedded #btn-open-scan,
+html.is-embedded .topbar-left .page-title {
   display: none !important;
 }
 html.is-embedded .shell {
@@ -1563,21 +1569,19 @@ html.is-embedded .shell {
 html.is-embedded .main-wrap {
   padding-bottom: 18px;
 }
-html.is-embedded .topbar {
-  padding: 10px 16px;
-  background: var(--surface-topbar);
-}
-html.is-embedded .toast-container {
-  bottom: 20px;
-}
 html.is-embedded .embed-subtabs {
-  display: flex;
+  order: 1;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
+  gap: 4px;
+  margin: 16px 22px 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border-subtle);
+  max-width: calc(100% - 44px);
+  width: fit-content;
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--surface-topbar);
   scrollbar-width: none;
 }
 html.is-embedded .embed-subtabs::-webkit-scrollbar {
@@ -1587,10 +1591,10 @@ html.is-embedded .embed-subtab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-subtle);
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
   background: transparent;
   color: var(--color-muted-foreground);
   font-family: inherit;
@@ -1598,17 +1602,83 @@ html.is-embedded .embed-subtab {
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 html.is-embedded .embed-subtab:hover {
-  background: var(--surface-hover);
   color: var(--color-foreground);
+  background: var(--surface-hover);
 }
 html.is-embedded .embed-subtab.active {
   background: var(--color-accent-bg);
-  border-color: var(--color-accent);
   color: var(--color-accent-text);
   font-weight: 600;
 }
 html.is-embedded .embed-subtab .nav-badge {
   margin-left: 2px;
+}
+html.is-embedded .topbar {
+  order: 2;
+  position: static;
+  min-height: auto;
+  background: transparent;
+  border-bottom: 0;
+  padding: 12px 22px 0;
+  gap: 10px;
+}
+html.is-embedded .topbar-left {
+  display: flex;
+  align-items: center;
+}
+html.is-embedded .mobile-status-strip {
+  display: flex;
+  align-items: center;
+  margin-top: 0;
+}
+html.is-embedded #active-run-banner,
+html.is-embedded #system-alert {
+  order: 3;
+}
+html.is-embedded .content {
+  order: 4;
+  padding: 14px 22px 28px;
+  max-width: none;
+}
+html.is-embedded .toast-container {
+  bottom: 20px;
+}
+@media (max-width: 820px) {
+  html.is-embedded .embed-subtabs {
+    margin: 12px 12px 0;
+    max-width: calc(100% - 24px);
+    width: auto;
+    display: flex;
+  }
+  html.is-embedded .topbar {
+    padding: 10px 12px 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  html.is-embedded .topbar-right {
+    width: 100%;
+  }
+  html.is-embedded .plan-switcher {
+    width: 100%;
+    flex: 1;
+  }
+  html.is-embedded .select-plan {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+  html.is-embedded .content {
+    padding: 12px 12px 20px;
+  }
+  html.is-embedded .run-banner,
+  html.is-embedded .alert-banner {
+    margin: 10px 12px 0;
+  }
+  html.is-embedded .toast-container {
+    bottom: 16px;
+  }
 }

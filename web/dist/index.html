@@ -90,9 +90,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
             <span id="theme-label">浅色</span>
           </button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('import')">
+          <button type="button" id="btn-new-offline" class="btn btn-primary btn-sm" onclick="switchTab('import')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
             <span>新建离线</span>
+          </button>
+          <button type="button" id="btn-archiver-scan" class="btn btn-primary btn-sm archiver-only" onclick="triggerArchiverScan()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="16.65" x2="21" y1="16.65" y2="21"/></svg>
+            <span>新建扫描</span>
           </button>
         </div>
       </header>

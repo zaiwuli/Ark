@@ -196,6 +196,9 @@ function postArchiverMessage(payload) {
     frame.contentWindow.postMessage(payload, window.location.origin);
   } catch {}
 }
+function triggerArchiverScan() {
+  postArchiverMessage({ type: 'ark-archiver-open-scan' });
+}
 function initTheme() {
   let theme = '';
   try {
