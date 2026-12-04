@@ -115,10 +115,19 @@
     {
       key: 'naming',
       paneId: 'rules-pane-naming',
-      name: '命名清洗与年份',
+      name: '命名清洗与正则',
       desc: '自动去除广告网址前缀、冗余标签，并设定老旧资源直入待删除的年份线。',
       iconClass: 'mp-icon-blue',
       iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+      kind: 'rules',
+    },
+    {
+      key: 'year_rules',
+      paneId: 'mp-pane-year-rules',
+      name: '年份与日期规则',
+      desc: '设置旧资源年份阈值、日期前缀格式与指定文件夹固定年份。',
+      iconClass: 'mp-icon-cyan',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
       kind: 'rules',
     },
     {
@@ -128,6 +137,15 @@
       desc: '识别低质小视频、广告宣传文件，并配置 SHA1 完全重复文件的保留策略。',
       iconClass: 'mp-icon-rose',
       iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+      kind: 'rules',
+    },
+    {
+      key: 'media_exts',
+      paneId: 'mp-pane-media-exts',
+      name: '媒体文件类型',
+      desc: '自定义视频、图片、音频与压缩包 4 组识别扩展名白名单。',
+      iconClass: 'mp-icon-blue',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg>',
       kind: 'rules',
     },
     {
@@ -900,6 +918,8 @@
     relabelNavigation();
     mountPluginWall();
     mountEditableBuiltinRules();
+    organizeSplitPluginPanes();
+    mountUnifiedWorkbenchBar();
     mountStorageCenter();
     initModalEnhancements();
     refreshAllMetadata();
@@ -1170,6 +1190,89 @@
         archive: parseExts('mp-me-archive'),
       },
     };
+  }
+
+
+  /* === V2 Split Panes (year_rules & media_exts) + Clean Tasks-Style Workbench Bar === */
+  function organizeSplitPluginPanes() {
+    ensureDockAndModals();
+    const dock = $('mp-pane-dock');
+    if (!dock) return;
+
+    if (!$('mp-pane-year-rules')) {
+      const yPane = document.createElement('div');
+      yPane.id = 'mp-pane-year-rules';
+      yPane.className = 'rule-pane';
+      dock.appendChild(yPane);
+
+      const delYearInput = $('rule-delete-year');
+      if (delYearInput) {
+        const delField = delYearInput.closest('.field');
+        if (delField) yPane.appendChild(delField);
+      }
+      const fmtSel = $('mp-co-datefmt');
+      if (fmtSel) {
+        const fmtField = fmtSel.closest('.field');
+        if (fmtField) yPane.appendChild(fmtField);
+      }
+      const yearBox = $('mp-year-override-box');
+      if (yearBox) yPane.appendChild(yearBox);
+    }
+
+    if (!$('mp-pane-media-exts')) {
+      const mPane = document.createElement('div');
+      mPane.id = 'mp-pane-media-exts';
+      mPane.className = 'rule-pane';
+      dock.appendChild(mPane);
+
+      const mBox = $('mp-media-exts-box');
+      if (mBox) mPane.appendChild(mBox);
+    }
+  }
+
+  function mountUnifiedWorkbenchBar() {
+    if (!isUnifiedEmbed || $('mp-wb-unified-bar')) return;
+    const content = document.querySelector('main.content');
+    if (!content || !content.parentNode) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'mp-wb-unified-bar';
+    bar.className = 'mp-wb-unified-bar';
+    bar.innerHTML = `
+      <div class="mp-wb-tabs" role="tablist" aria-label="整理工作台切换">
+        <button type="button" class="mp-wb-tab active" data-wb-tab="review"><span>人工确认</span><span id="mp-wb-badge" class="nav-badge hidden">0</span></button>
+        <button type="button" class="mp-wb-tab" data-wb-tab="overview"><span>计划总览</span></button>
+        <button type="button" class="mp-wb-tab" data-wb-tab="runs"><span>执行记录</span></button>
+      </div>
+      <div class="mp-wb-actions" id="mp-wb-actions"></div>
+    `;
+    content.parentNode.insertBefore(bar, content);
+
+    const actions = $('mp-wb-actions');
+    const planSwitcher = document.querySelector('.topbar .plan-switcher');
+    const openScanBtn = $('btn-open-scan');
+    if (planSwitcher && actions) actions.appendChild(planSwitcher);
+    if (openScanBtn && actions) actions.appendChild(openScanBtn);
+
+    bar.querySelectorAll('[data-wb-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.wbTab;
+        bar.querySelectorAll('[data-wb-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        const orig = document.querySelector(`.embed-subtab[data-tab="${t}"], .nav-item[data-tab="${t}"]`);
+        if (orig) orig.click();
+      });
+    });
+
+    const srcBadge = $('embed-review-badge') || $('nav-review-badge');
+    const dstBadge = $('mp-wb-badge');
+    if (srcBadge && dstBadge && typeof MutationObserver !== 'undefined') {
+      const syncB = () => {
+        dstBadge.textContent = srcBadge.textContent;
+        dstBadge.classList.toggle('hidden', srcBadge.classList.contains('hidden'));
+      };
+      syncB();
+      new MutationObserver(syncB).observe(srcBadge, { attributes: true, childList: true, characterData: true, subtree: true });
+    }
   }
 
 })();
