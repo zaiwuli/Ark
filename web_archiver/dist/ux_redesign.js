@@ -257,7 +257,19 @@
       defField.appendChild(hint);
     }
 
-    strip.insertBefore(head, strip.firstChild);
+    const bodyGrid = document.createElement('div');
+    bodyGrid.className = 'ux-dir-body';
+    const sideCol = document.createElement('div');
+    sideCol.className = 'ux-dir-side';
+    const checkBox = strip.querySelector('.check-box-control');
+    const actionsBox = strip.querySelector('.output-lib-actions');
+    if (defField) bodyGrid.appendChild(defField);
+    if (checkBox) sideCol.appendChild(checkBox);
+    if (actionsBox) sideCol.appendChild(actionsBox);
+    bodyGrid.appendChild(sideCol);
+    strip.innerHTML = '';
+    strip.appendChild(head);
+    strip.appendChild(bodyGrid);
 
     const manageBtn = $('ux-btn-manage-targets');
     if (manageBtn) {
@@ -367,8 +379,20 @@
       }
     }
 
+    // Make any .form-grid-2 that now has only 1 child span full width cleanly
+    ['form-scan', 'form-schedule'].forEach((fid) => {
+      const form = $(fid);
+      if (!form) return;
+      form.querySelectorAll('.form-grid-2').forEach((g) => {
+        if (g.children.length <= 1) g.classList.add('ux-grid-single');
+      });
+    });
+
     const cronLbl = document.querySelector('label[for="sched-cron"]');
     if (cronLbl) cronLbl.textContent = '定时触发时间（点下方快捷选项或手填 Cron）';
+    addFieldHint('sched-depth', '递归扫描的子目录层数，默认 10 层。');
+    addFieldHint('scan-depth', '递归扫描的子目录层数，默认 10 层。');
+    addFieldHint('rule-small-dirs', '仅对路径包含这些关键词的目录启用小视频过滤；留空则对所有目录生效。');
 
     addFieldHint('sched-max-items', '安全保护：单次待执行条目超过此数量时自动暂停，防止误操作大批量搬乱文件。');
     addFieldHint('scan-recent-days', '填 0 表示扫描全部；例如填 7 只扫描最近 7 天的日期目录，速度更快。');
