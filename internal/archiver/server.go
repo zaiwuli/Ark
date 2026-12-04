@@ -17,6 +17,8 @@ import (
 	webarchiver "github.com/zaiwuli/Ark/web_archiver"
 )
 
+const inPlaceOutputSentinel = "__IN_PLACE__"
+
 type Server struct {
 	cfg   Config
 	svc   *Service
@@ -118,8 +120,11 @@ func (s *Server) registerRoutes() {
 			http.NotFound(w, r)
 			return
 		}
+		if !bytes.Contains(indexBytes, []byte("ux_redesign.css")) {
+			indexBytes = bytes.Replace(indexBytes, []byte("</head>"), []byte("  <link rel=\"stylesheet\" href=\"ux_redesign.css\" />\n</head>"), 1)
+		}
 		if !bytes.Contains(indexBytes, []byte("live_ux.js")) {
-			indexBytes = bytes.Replace(indexBytes, []byte("</body>"), []byte("  <script src=\"live_ux.js\"></script>\n</body>"), 1)
+			indexBytes = bytes.Replace(indexBytes, []byte("</body>"), []byte("  <script src=\"live_ux.js\"></script>\n  <script src=\"ux_redesign.js\"></script>\n</body>"), 1)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
@@ -215,6 +220,20 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(r, &req, 64*1024); err != nil {
 		writeErr(w, http.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 		return
+	}
+	if strings.TrimSpace(req.OutputRootCID) == inPlaceOutputSentinel {
+		resolved := strings.TrimSpace(req.TargetCID)
+		if resolved == "" && strings.TrimSpace(req.TargetKey) != "" {
+			if targets, err := s.svc.ListTargets(r.Context()); err == nil {
+				for _, t := range targets {
+					if t.TargetKey == req.TargetKey && strings.TrimSpace(t.CID) != "" {
+						resolved = strings.TrimSpace(t.CID)
+						break
+					}
+				}
+			}
+		}
+		req.OutputRootCID = resolved
 	}
 	plan, run, err := s.svc.StartScan(r.Context(), req)
 	if err != nil {
