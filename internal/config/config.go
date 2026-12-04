@@ -28,6 +28,7 @@ type Config struct {
 	ExtractMaxDictMB  int
 	ExtractReserveMB  int64
 	SecretKeyHex      string
+	ArchiverURL       string
 }
 
 func Load() Config {
@@ -43,11 +44,26 @@ func Load() Config {
 		ExtractMaxDictMB: int(envInt64("ARK_EXTRACT_MAX_DICT_MB", 0)),
 		ExtractReserveMB: envInt64("ARK_EXTRACT_RESERVE_MB", 64),
 		SecretKeyHex:     strings.TrimSpace(os.Getenv("ARK_SECRET_KEY")),
+		ArchiverURL:      resolveArchiverURL(),
 	}
 	if cfg.ExtractBin == "" {
 		cfg.ExtractBin = detectSevenZip()
 	}
 	return cfg
+}
+
+func resolveArchiverURL() string {
+	if raw := strings.TrimSpace(os.Getenv("ARK_ARCHIVER_URL")); raw != "" {
+		return raw
+	}
+	if addr := strings.TrimSpace(os.Getenv("ARCHIVER_LISTEN_ADDR")); addr != "" {
+		if idx := strings.LastIndex(addr, ":"); idx >= 0 {
+			if port := strings.TrimSpace(addr[idx+1:]); port != "" {
+				return "http://127.0.0.1:" + port
+			}
+		}
+	}
+	return "http://127.0.0.1:5657"
 }
 
 func (c Config) DBPath() string {
