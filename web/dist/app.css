@@ -870,6 +870,7 @@ code { font-family: var(--font-mono); font-size: 12px; padding: 2px 6px; border-
   .topbar { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; }
   .live-chip { display: none; }
   .content { padding: 14px 12px calc(82px + env(safe-area-inset-bottom, 0px)); }
+  body.tab-archiver .content { padding: 0 0 calc(62px + env(safe-area-inset-bottom, 0px)); }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .span-2 { grid-column: span 1; }
   /* Prevent iOS Safari auto-zoom on focus */
@@ -894,4 +895,40 @@ code { font-family: var(--font-mono); font-size: 12px; padding: 2px 6px; border-
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Embedded Archiver Tab */
+body.tab-archiver {
+  overflow: hidden;
+}
+body.tab-archiver .shell {
+  height: 100dvh;
+  overflow: hidden;
+}
+body.tab-archiver .main-wrap {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+body.tab-archiver .content {
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.view-archiver.active {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.archiver-frame {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  display: block;
+  background: transparent;
 }
