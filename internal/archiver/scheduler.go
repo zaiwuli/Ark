@@ -79,11 +79,25 @@ func (s *Scheduler) ExecuteSchedule(ctx context.Context, scheduleID string) (Pla
 			}
 		}
 	}
+	outCID := strings.TrimSpace(sc.OutputRootCID)
+	if outCID == inPlaceOutputSentinel {
+		outCID = strings.TrimSpace(sc.TargetCID)
+		if outCID == "" && strings.TrimSpace(sc.TargetKey) != "" {
+			if targets, tErr := s.svc.ListTargets(ctx); tErr == nil {
+				for _, t := range targets {
+					if t.TargetKey == sc.TargetKey && strings.TrimSpace(t.CID) != "" {
+						outCID = strings.TrimSpace(t.CID)
+						break
+					}
+				}
+			}
+		}
+	}
 	plan, run, err := s.svc.StartScan(ctx, ScanRequest{
 		Name:          fmt.Sprintf("[定时] %s", sc.Name),
 		TargetKey:     sc.TargetKey,
 		TargetCID:     sc.TargetCID,
-		OutputRootCID: sc.OutputRootCID,
+		OutputRootCID: outCID,
 		RecentDays:    sc.RecentDays,
 		Depth:         sc.Depth,
 		ForceRefresh:  true,
