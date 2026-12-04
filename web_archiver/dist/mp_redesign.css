@@ -480,3 +480,114 @@ body.mp-unified-mode-plugin .main-content {
   .mp-check-grid { grid-template-columns: 1fr; }
   .mp-year-row { grid-template-columns: 1fr 96px auto; }
 }
+
+/* 11. V2 Fixes: Top-Aligned Modals, Inline Full-Page Plugin Sheet, and Clean Tasks-Style Workbench Header */
+.modal-overlay {
+  align-items: flex-start !important;
+  padding: 24px 16px !important;
+}
+#mp-plugin-modal .modal {
+  max-height: calc(100vh - 48px) !important;
+}
+
+/* Unified Embed Plugin Mode: Clean Top-Aligned Full-Page Form (Zero Dark Double-Modal Clipping) */
+body.mp-unified-mode-plugin .topbar,
+body.mp-unified-mode-plugin .embed-subtabs,
+body.mp-unified-mode-plugin .mp-wb-unified-bar,
+body.mp-unified-mode-storage .topbar,
+body.mp-unified-mode-storage .embed-subtabs,
+body.mp-unified-mode-storage .mp-wb-unified-bar {
+  display: none !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  background: var(--color-background) !important;
+  backdrop-filter: none !important;
+  padding: 14px 20px 18px !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal .modal {
+  width: 100% !important;
+  max-width: 920px !important;
+  max-height: calc(100vh - 32px) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* Unified Embed Workbench Header — Matches Ark Task Center Clean 1-Row Toolbar */
+body.mp-unified-embed .topbar {
+  display: none !important;
+}
+body.mp-unified-embed .embed-subtabs {
+  display: none !important;
+}
+.mp-wb-unified-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px 4px;
+}
+.mp-wb-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+}
+.mp-wb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.mp-wb-tab:hover {
+  color: var(--color-foreground);
+}
+.mp-wb-tab.active {
+  background: var(--color-accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(61, 111, 213, 0.25);
+}
+.mp-wb-tab .nav-badge {
+  margin-left: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+.mp-wb-tab:not(.active) .nav-badge {
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
+}
+.mp-wb-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mp-wb-actions .select-plan {
+  max-width: 240px;
+  min-height: 32px !important;
+  height: 32px;
+  font-size: 12.5px;
+}
+
+/* Compact Workbench Filter Card */
+body.mp-unified-embed #view-review .compact-card {
+  padding: 12px 14px !important;
+  gap: 10px !important;
+}
+body.mp-unified-embed .content {
+  padding-top: 10px !important;
+}

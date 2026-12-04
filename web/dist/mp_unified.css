@@ -238,13 +238,15 @@ body.mp-mode-storage .mp-conn-strip {
   color: var(--text);
 }
 
-/* 5. Unified Archiver Frame Mode (Seamless Full-Bleed) */
+/* 5. Unified Archiver Frame Mode (Seamless Full-Bleed, Zero Bottom Clipping) */
 body.mp-mode-archiver #view-archiver,
 body.mp-mode-storage #view-archiver,
 body.mp-mode-plugin-frame #view-archiver {
   display: flex !important;
   flex-direction: column;
   height: calc(100vh - 60px);
+  max-height: calc(100vh - 60px);
+  overflow: hidden;
   padding: 0 !important;
 }
 body.mp-mode-archiver .content,
@@ -252,16 +254,15 @@ body.mp-mode-storage .content,
 body.mp-mode-plugin-frame .content {
   padding: 0 !important;
   max-width: none !important;
+  overflow: hidden;
 }
 #view-archiver .archiver-frame {
   flex: 1 1 auto;
   width: 100%;
-  min-height: calc(100vh - 64px);
+  height: 0;
+  min-height: 0;
   border: none;
   display: block;
-}
-body.mp-mode-storage #view-archiver .archiver-frame {
-  min-height: calc(100vh - 134px);
 }
 
 /* Plugin Frame Back Bar (only visible if user opens an Archiver plugin directly from Plugin Center) */
@@ -285,12 +286,13 @@ body.mp-mode-plugin-frame .mp-plugin-backbar {
 .mp-ark-modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.56);
+  background: rgba(15, 23, 42, 0.52);
   backdrop-filter: blur(3px);
   display: none;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 18px;
+  padding: 28px 18px 20px;
+  overflow-y: auto;
   z-index: 900;
 }
 .mp-ark-modal-mask.open {
@@ -302,7 +304,7 @@ body.mp-mode-plugin-frame .mp-plugin-backbar {
   border-radius: 16px;
   width: 820px;
   max-width: 100%;
-  max-height: 88vh;
+  max-height: calc(100vh - 56px);
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-lg);
