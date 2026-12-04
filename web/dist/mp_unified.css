@@ -454,3 +454,22 @@ body.mp-mode-ark-plugin .content {
   justify-content: center;
   align-items: center;
 }
+
+/* 9. Mobile PWA Scrollability & Safe-Area Viewport Fix */
+@media (max-width: 820px) {
+  body.mp-mode-archiver #view-archiver,
+  body.mp-mode-storage #view-archiver,
+  body.mp-mode-plugin-frame #view-archiver {
+    height: calc(100dvh - 56px - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(100dvh - 56px - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #view-archiver .archiver-frame {
+    height: 100% !important;
+    min-height: 100% !important;
+  }
+  body.mp-mode-ark-plugin .content {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}

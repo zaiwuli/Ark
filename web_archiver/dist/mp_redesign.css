@@ -688,3 +688,49 @@ body.mp-unified-mode-storage .content {
     grid-template-columns: auto 1fr auto;
   }
 }
+
+/* 14. iOS PWA Touch Scroll Fix & Restore #btn-open-scan in Unified Workbench Bar */
+html.is-embedded,
+html.is-embedded body {
+  height: 100%;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y;
+}
+html.is-embedded .shell,
+html.is-embedded .main-wrap,
+html.is-embedded .content {
+  overflow: visible !important;
+  height: auto !important;
+}
+html.is-embedded .mp-wb-actions #btn-open-scan {
+  display: inline-flex !important;
+}
+body.mp-unified-mode-plugin #mp-plugin-modal {
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y;
+}
+@media (max-width: 820px) {
+  .mp-wb-unified-bar {
+    padding: 10px 12px 4px !important;
+    gap: 8px !important;
+  }
+  .mp-wb-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .mp-wb-actions .select-plan {
+    max-width: none !important;
+    flex: 1 1 auto;
+  }
+  body.mp-unified-embed .content {
+    padding: 10px 12px 32px !important;
+  }
+  body.mp-unified-mode-plugin #mp-plugin-modal-body {
+    padding: 14px 12px 40px !important;
+  }
+  body.mp-unified-mode-plugin #mp-plugin-modal-body .rule-pane,
+  body.mp-unified-mode-plugin #mp-plugin-modal-body .seg-pane {
+    padding: 16px 14px !important;
+  }
+}
