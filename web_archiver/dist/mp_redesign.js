@@ -359,6 +359,7 @@
     const footer = $('mp-plugin-modal-footer');
     const dock = $('mp-pane-dock');
 
+    // Return any previously mounted pane to dock
     Array.from(body.children).forEach((ch) => dock.appendChild(ch));
 
     const pane = $(plugin.paneId);
@@ -367,6 +368,7 @@
     $('mp-plugin-modal-title').textContent = plugin.name;
     body.appendChild(pane);
 
+    // Build context-aware modal footer wired to original buttons
     if (plugin.kind === 'rules') {
       footer.innerHTML = `
         <button type="button" class="btn btn-ghost btn-sm" id="mp-foot-close">关闭</button>
@@ -386,6 +388,7 @@
         const b = $('btn-open-schedule-create');
         if (b) b.click();
       });
+      // Ensure latest schedules are loaded
       const schedBtn = document.querySelector('[data-sched-tab="content"]');
       if (schedBtn) schedBtn.click();
     } else if (plugin.kind === 'folding') {
@@ -724,6 +727,7 @@
       syncOutputModeUI(pair, true);
     });
 
+    // Collapse advanced options in New Scan & Schedule modals
     const scanForm = $('form-scan');
     if (scanForm && !$('ux-scan-adv')) {
       const recentField = $('scan-recent-days') && $('scan-recent-days').closest('.field');
@@ -854,6 +858,7 @@
     } catch {}
   }
 
+  // Observe fetch mutations to keep Plugin Wall & Storage Center fresh
   const origFetch = window.fetch.bind(window);
   window.fetch = async function mpFetch(input, init) {
     const resp = await origFetch(input, init);
@@ -917,4 +922,82 @@
       obs.observe(modal, { attributes: true, attributeFilter: ['class'] });
     });
   });
+
+  /* === Unified Single-App Embed Bridge (?embed=1&unified=1) === */
+  const isUnifiedEmbed = new URLSearchParams(window.location.search).get('unified') === '1';
+  let unifiedOpenedPlugin = false;
+
+  function postParentMeta() {
+    if (!isUnifiedEmbed || window.parent === window) return;
+    try {
+      const pendingEl = $('nav-review-badge') || $('embed-review-badge');
+      const pendingCount = pendingEl && !pendingEl.classList.contains('hidden')
+        ? parseInt(pendingEl.textContent || '0', 10) || 0
+        : 0;
+      const pluginsMeta = {};
+      document.querySelectorAll('#mp-plugin-grid [data-mp-plugin]').forEach((card) => {
+        const key = card.dataset.mpPlugin;
+        const badge = card.querySelector('.mp-plugin-badge');
+        const foot = card.querySelector('.mp-plugin-foot span');
+        pluginsMeta[key] = {
+          badge: badge ? badge.textContent.trim() : '',
+          muted: badge ? badge.classList.contains('muted') : false,
+          summary: foot ? foot.textContent.trim() : ''
+        };
+      });
+      window.parent.postMessage({ type: 'ark-unified-meta', pendingCount, plugins: pluginsMeta }, window.location.origin);
+    } catch {}
+  }
+
+  if (isUnifiedEmbed) {
+    document.body.classList.add('mp-unified-embed');
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      const d = ev.data || {};
+      if (d.type === 'ark-unified-nav') {
+        unifiedOpenedPlugin = false;
+        document.body.classList.remove('mp-unified-mode-storage', 'mp-unified-mode-plugin');
+        if (d.mode === 'storage') document.body.classList.add('mp-unified-mode-storage');
+        const btn = document.querySelector(`.embed-subtab[data-tab="${d.tab}"], .nav-item[data-tab="${d.tab}"]`);
+        if (btn) btn.click();
+        window.setTimeout(() => { refreshAllMetadata(); postParentMeta(); }, 80);
+      } else if (d.type === 'ark-unified-open-plugin') {
+        unifiedOpenedPlugin = true;
+        document.body.classList.remove('mp-unified-mode-storage');
+        document.body.classList.add('mp-unified-mode-plugin');
+        const btn = document.querySelector('.embed-subtab[data-tab="rules"], .nav-item[data-tab="rules"]');
+        if (btn) btn.click();
+        window.setTimeout(() => {
+          openPluginModal(d.plugin);
+        }, 50);
+      } else if (d.type === 'ark-unified-ping-meta') {
+        refreshAllMetadata();
+        window.setTimeout(postParentMeta, 250);
+      }
+    });
+
+    // Notify parent when plugin modal closes so parent returns smoothly to unified Plugin Center
+    document.addEventListener('click', (e) => {
+      if (!unifiedOpenedPlugin) return;
+      const modal = $('mp-plugin-modal');
+      if (!modal) return;
+      if (e.target === modal || e.target.closest('#mp-plugin-modal-close') || e.target.closest('[data-mp-close-modal]')) {
+        unifiedOpenedPlugin = false;
+        window.setTimeout(() => {
+          try {
+            window.parent.postMessage({ type: 'ark-unified-plugin-closed' }, window.location.origin);
+          } catch {}
+          postParentMeta();
+        }, 60);
+      }
+    });
+
+    window.addEventListener('load', () => {
+      window.setTimeout(() => {
+        try { window.parent.postMessage({ type: 'ark-unified-ready' }, window.location.origin); } catch {}
+        postParentMeta();
+      }, 150);
+    });
+  }
+
 })();

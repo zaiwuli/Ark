@@ -425,3 +425,17 @@ details.ux-adv-box[open] > summary::after {
   flex-direction: column;
   gap: 12px;
 }
+
+/* 9. Unified Single-App Embed Mode (?embed=1&unified=1) */
+body.mp-unified-embed .embed-subtab[data-tab="schedules"],
+body.mp-unified-embed .embed-subtab[data-tab="rules"] {
+  display: none !important;
+}
+body.mp-unified-mode-storage .embed-subbar,
+body.mp-unified-mode-plugin .embed-subbar {
+  display: none !important;
+}
+body.mp-unified-mode-storage .main-content,
+body.mp-unified-mode-plugin .main-content {
+  padding-top: 12px !important;
+}
