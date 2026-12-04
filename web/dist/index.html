@@ -43,10 +43,10 @@
           <span>来源与规则</span>
         </button>
 
-        <a id="nav-archiver-link" class="nav-item" href="http://127.0.0.1:5657">
+        <button type="button" id="nav-archiver-link" class="nav-item" data-tab="archiver" onclick="switchTab('archiver')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M9 14l2 2 4-4"/></svg>
           <span>整理与归档中心</span>
-        </a>
+        </button>
 
         <button type="button" class="nav-item" data-tab="logs" onclick="switchTab('logs')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -665,6 +665,10 @@
             </div>
           </div>
         </section>
+
+        <section id="view-archiver" class="view view-archiver">
+          <iframe id="archiver-frame" class="archiver-frame" title="整理与归档中心"></iframe>
+        </section>
       </main>
     </div>
   </div>
@@ -683,10 +687,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
       <span>来源</span>
     </button>
-    <a id="mobile-archiver-link" class="m-tab" href="http://127.0.0.1:5657">
+    <button type="button" id="mobile-archiver-link" class="m-tab" data-tab="archiver" onclick="switchTab('archiver')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M9 14l2 2 4-4"/></svg>
       <span>整理中心</span>
-    </a>
+    </button>
     <button type="button" class="m-tab" data-tab="logs" onclick="switchTab('logs')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       <span>日志</span>
