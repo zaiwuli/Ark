@@ -18,11 +18,11 @@ var strictDateDirRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 type OrganizerConfig struct {
 	AutoEnabled     bool     `json:"auto_enabled"`
-	RetentionMode   string   `json:"retention_mode"` // current_month (default) | days
-	RetentionDays   int      `json:"retention_days"` // default 14 (used when mode == "days")
-	CleanEmpty      bool     `json:"clean_empty"`    // default true
-	IncludeCloud    bool     `json:"include_cloud"`  // default true
-	IncludeLocal    bool     `json:"include_local"`  // default true
+	RetentionMode   string   `json:"retention_mode"`             // current_month (default) | days
+	RetentionDays   int      `json:"retention_days"`             // default 14 (used when mode == "days")
+	CleanEmpty      bool     `json:"clean_empty"`                // default true
+	IncludeCloud    bool     `json:"include_cloud"`              // default true
+	IncludeLocal    bool     `json:"include_local"`              // default true
 	CloudCategories []string `json:"cloud_categories,omitempty"` // offline | output | archive (nil => all 3)
 	LocalCategories []string `json:"local_categories,omitempty"` // watch | output | archive (nil => output, archive)
 	ExtraSourceIDs  []string `json:"extra_source_ids,omitempty"` // user-added cloud/local source IDs
@@ -81,6 +81,7 @@ type OrganizeResult struct {
 	SkippedActive int      `json:"skipped_active"`
 	FailedCount   int      `json:"failed_count"`
 	Errors        []string `json:"errors,omitempty"`
+	Logs          []string `json:"logs,omitempty"`
 }
 
 func (s *Service) OrganizerConfig(ctx context.Context) OrganizerConfig {
@@ -390,9 +391,18 @@ func (s *Service) runOrganizeAt(ctx context.Context, now time.Time, notifyUser, 
 	res := OrganizeResult{
 		SkippedActive: plan.SkippedActive,
 	}
+	addLog := func(line string) {
+		res.Logs = append(res.Logs, time.Now().In(s.loc).Format("15:04:05")+" "+line)
+	}
 	if len(plan.Actions) == 0 {
+		addLog(fmt.Sprintf("扫描完成：当前没有需要折叠的旧日期目录（跳过活跃 %d 个）", res.SkippedActive))
+		if manual {
+			_ = s.store.RecordEvent(ctx, "system", "DATE_ORGANIZED", "organize",
+				fmt.Sprintf("手动日期目录折叠完成：无需折叠（跳过活跃 %d 个）", res.SkippedActive), false)
+		}
 		return res, nil
 	}
+	addLog(fmt.Sprintf("开始日期折叠：计划归并 %d 个、清理空目录 %d 个（跳过活跃 %d 个）", plan.MoveCount, plan.EmptyCount, plan.SkippedActive))
 
 	cloud, p115Cfg := s.snapshotCloud()
 	cloudHistoryCID := p115Cfg.CloudHistoryCID
@@ -435,8 +445,10 @@ func (s *Service) runOrganizeAt(ctx context.Context, now time.Time, notifyUser, 
 				if err := os.Remove(act.SourcePath); err != nil {
 					res.FailedCount++
 					res.Errors = append(res.Errors, act.SourcePath+": "+err.Error())
+					addLog("[本地] 清理空目录失败：" + act.SourcePath + " (" + err.Error() + ")")
 				} else {
 					res.DeletedEmpty++
+					addLog("[本地] 已清理空目录：" + act.SourcePath)
 				}
 				continue
 			}
@@ -451,9 +463,11 @@ func (s *Service) runOrganizeAt(ctx context.Context, now time.Time, notifyUser, 
 			if err := os.Rename(act.SourcePath, destDir); err != nil {
 				res.FailedCount++
 				res.Errors = append(res.Errors, act.SourcePath+": "+err.Error())
+				addLog("[本地] 折叠失败：" + act.SourcePath + " (" + err.Error() + ")")
 				continue
 			}
 			res.MovedCount++
+			addLog("[本地] 已折叠：" + act.SourcePath + " -> " + act.TargetPath)
 			continue
 		}
 
@@ -462,6 +476,7 @@ func (s *Service) runOrganizeAt(ctx context.Context, now time.Time, notifyUser, 
 			continue
 		}
 		if cloudOps >= maxCloudOpsPerRun {
+			addLog(fmt.Sprintf("[云端] 已达单次操作上限（%d），剩余目录将在下次继续折叠", maxCloudOpsPerRun))
 			break
 		}
 		cloudOps++
@@ -470,9 +485,11 @@ func (s *Service) runOrganizeAt(ctx context.Context, now time.Time, notifyUser, 
 			if err := cloud.DeleteVerified(ctx, p115.FileLocator{FID: act.FolderFID, CID: act.SourceCID}); err != nil {
 				res.FailedCount++
 				res.Errors = append(res.Errors, act.SourcePath+": "+err.Error())
+				addLog("[云端] 清理空目录失败：" + act.SourcePath + " (" + err.Error() + ")")
 			} else {
 				res.DeletedEmpty++
 				s.invalidateDateCache(act.SourceCID, act.Date)
+				addLog("[云端] 已清理空目录：" + act.SourcePath)
 			}
 			continue
 		}
@@ -511,14 +528,20 @@ func (s *Service) runOrganizeAt(ctx context.Context, now time.Time, notifyUser, 
 		if err := cloud.MoveVerified(ctx, p115.FileLocator{FID: act.FolderFID, CID: act.SourceCID}, targetMonthCID); err != nil {
 			res.FailedCount++
 			res.Errors = append(res.Errors, act.SourcePath+": "+err.Error())
+			addLog("[云端] 折叠失败：" + act.SourcePath + " (" + err.Error() + ")")
 			continue
 		}
 		res.MovedCount++
 		s.invalidateDateCache(act.SourceCID, act.Date)
+		addLog("[云端] 已折叠：" + act.SourcePath + " -> " + act.TargetPath)
 	}
 
-	if res.MovedCount > 0 || res.DeletedEmpty > 0 {
+	addLog(fmt.Sprintf("折叠结束：已归并 %d 个、清理空目录 %d 个、失败 %d 个", res.MovedCount, res.DeletedEmpty, res.FailedCount))
+	if manual || res.MovedCount > 0 || res.DeletedEmpty > 0 || res.FailedCount > 0 {
 		msg := fmt.Sprintf("日期目录整理完成：归并 %d 个旧日期目录到归档区/历史归档，清理空目录 %d 个", res.MovedCount, res.DeletedEmpty)
+		if res.FailedCount > 0 {
+			msg += fmt.Sprintf("，失败 %d 个", res.FailedCount)
+		}
 		if res.SkippedActive > 0 {
 			msg += fmt.Sprintf("（跳过 %d 个进行中任务目录）", res.SkippedActive)
 		}
