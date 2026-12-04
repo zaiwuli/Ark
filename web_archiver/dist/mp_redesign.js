@@ -1,0 +1,920 @@
+/* Ark Archiver — MoviePilot-Style Phase 1 UI Redesign
+ * - "功能插件" (Plugin Card Wall): Categories, Naming, Junk/Dedup, Schedules, Date Folding, AI Assistant
+ * - "存储与目录" (Storage Center): Display-first Default Output Library + System Dirs + Custom Favorites
+ * - Clean Scan/Schedule Modals: Deduped target select, 3-way output mode, collapsible advanced options
+ */
+(() => {
+  'use strict';
+
+  const IN_PLACE_SENTINEL = '__IN_PLACE__';
+  const BASE_PATH = window.location.pathname.startsWith('/archiver') ? '/archiver' : '';
+  const TOKEN_KEY = 'archiver_access_token';
+
+  let cachedTargets = [];
+  let cachedRules = {};
+  let cachedSchedules = [];
+  let cachedDateCfg = null;
+  let cachedIndexStats = { indexed_count: 0 };
+  let activePluginKey = '';
+
+  const $ = (id) => document.getElementById(id);
+
+  function apiUrl(path) {
+    if (!path) return BASE_PATH || '/';
+    if (/^https?:\/\//i.test(path)) return path;
+    return `${BASE_PATH}${path.startsWith('/') ? path : '/' + path}`;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getToken() {
+    try { return window.localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; }
+  }
+
+  async function apiReq(path, options = {}) {
+    const headers = Object.assign({}, options.headers || {});
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let body = options.body;
+    if (body !== undefined && typeof body !== 'string') {
+      headers['Content-Type'] = 'application/json; charset=utf-8';
+      body = JSON.stringify(body);
+    }
+    const resp = await window.fetch(apiUrl(path), {
+      method: options.method || 'GET',
+      headers,
+      body,
+    });
+    const txt = await resp.text();
+    let data = null;
+    if (txt) {
+      try { data = JSON.parse(txt); } catch { data = null; }
+    }
+    if (!resp.ok) {
+      const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
+      throw new Error(msg);
+    }
+    return data || {};
+  }
+
+  function toast(msg, type = 'ok') {
+    const box = $('toast-container');
+    if (!box) return;
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    window.setTimeout(() => el.remove(), 3500);
+  }
+
+  function defaultOutCID() {
+    return String((cachedRules && cachedRules.default_output_root_cid) || '').trim();
+  }
+
+  function targetNameByCID(cid) {
+    if (!cid) return '';
+    const hit = cachedTargets.find((t) => String(t.cid || '').trim() === String(cid).trim());
+    return hit ? (hit.name || hit.target_key || cid) : '';
+  }
+
+  function formatDefaultOutLabel() {
+    const cid = defaultOutCID();
+    if (!cid) return '跟随全局默认（当前未设，即原地整理）';
+    const name = targetNameByCID(cid);
+    return name ? `跟随全局默认（${name}）` : `跟随全局默认（CID: ${cid}）`;
+  }
+
+  /* ==================== 1. Relabel Tabs to MP Architecture ==================== */
+  function relabelNavigation() {
+    document.querySelectorAll('[data-tab="schedules"] span').forEach((sp) => {
+      if (sp.textContent.includes('定时')) sp.textContent = '存储与目录';
+    });
+    document.querySelectorAll('[data-tab="rules"] span').forEach((sp) => {
+      if (sp.textContent.includes('规则')) sp.textContent = '功能插件';
+    });
+  }
+
+  /* ==================== 2. MP Plugin Card Wall (replaces #view-rules) ==================== */
+  const PLUGINS = [
+    {
+      key: 'categories',
+      paneId: 'rules-pane-categories',
+      name: '分类与归档规则',
+      desc: '定义文件如何按关键词、扩展名或日期自动归类到目标子目录。',
+      iconClass: 'mp-icon-green',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+      kind: 'rules',
+    },
+    {
+      key: 'naming',
+      paneId: 'rules-pane-naming',
+      name: '命名清洗与年份',
+      desc: '自动去除广告网址前缀、冗余标签，并设定老旧资源直入待删除的年份线。',
+      iconClass: 'mp-icon-blue',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+      kind: 'rules',
+    },
+    {
+      key: 'junk',
+      paneId: 'rules-pane-junk',
+      name: '广告过滤与查重',
+      desc: '识别低质小视频、广告宣传文件，并配置 SHA1 完全重复文件的保留策略。',
+      iconClass: 'mp-icon-rose',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+      kind: 'rules',
+    },
+    {
+      key: 'schedules',
+      paneId: 'sched-pane-content',
+      name: '定时自动归档',
+      desc: '按 Cron 计划定时扫描指定目录并自动执行高置信度安全条目，支持熔断保护。',
+      iconClass: 'mp-icon-amber',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      kind: 'schedules',
+    },
+    {
+      key: 'folding',
+      paneId: 'sched-pane-folding',
+      name: '日期目录自动折叠',
+      desc: '将昨日及更早的 YYYY-MM-DD 日期目录自动归并至「归档区/历史归档」，清理空壳。',
+      iconClass: 'mp-icon-teal',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
+      kind: 'folding',
+    },
+    {
+      key: 'ai',
+      paneId: 'rules-pane-ai',
+      name: 'AI 辅助整理',
+      desc: '导出目录采样或待确认项给外部 AI 生成分类与命名建议，粘贴 JSON 一键导入。',
+      iconClass: 'mp-icon-purple',
+      iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+      kind: 'ai',
+    },
+  ];
+
+  function ensureDockAndModals() {
+    if (!$('mp-pane-dock')) {
+      const dock = document.createElement('div');
+      dock.id = 'mp-pane-dock';
+      dock.className = 'ux-hidden';
+      document.body.appendChild(dock);
+    }
+
+    if (!$('mp-plugin-modal')) {
+      const overlay = document.createElement('div');
+      overlay.id = 'mp-plugin-modal';
+      overlay.className = 'modal-overlay hidden';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.innerHTML = `
+        <div class="modal">
+          <div class="modal-header">
+            <h3 id="mp-plugin-modal-title" class="modal-title">插件配置</h3>
+            <button type="button" id="mp-plugin-modal-close" class="btn btn-ghost btn-xs btn-icon-only" aria-label="关闭">✕</button>
+          </div>
+          <div id="mp-plugin-modal-body"></div>
+          <div id="mp-plugin-modal-footer" class="modal-footer"></div>
+        </div>`;
+      document.body.appendChild(overlay);
+
+      $('mp-plugin-modal-close').addEventListener('click', closePluginModal);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) closePluginModal(); });
+    }
+
+    if (!$('mp-default-dir-modal')) {
+      const overlay = document.createElement('div');
+      overlay.id = 'mp-default-dir-modal';
+      overlay.className = 'modal-overlay hidden';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.innerHTML = `
+        <div class="modal" style="max-width:500px;">
+          <div class="modal-header">
+            <h3 class="modal-title">设置默认成品输出目录</h3>
+            <button type="button" id="mp-defdir-close" class="btn btn-ghost btn-xs btn-icon-only" aria-label="关闭">✕</button>
+          </div>
+          <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="field">
+              <label for="mp-defdir-select" class="field-label">选择成品库目录</label>
+              <select id="mp-defdir-select" class="select"></select>
+              <div class="field-hint">新建扫描和定时任务选“跟随全局默认”时，会自动把整理后的成品输出到此目录。</div>
+            </div>
+            <div id="mp-defdir-manual-wrap" class="field ux-hidden">
+              <label for="mp-defdir-cid" class="field-label">手动输入目录 CID</label>
+              <input id="mp-defdir-cid" type="text" class="input" placeholder="例如：3576362885481235479" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" id="mp-defdir-cancel" class="btn btn-ghost">取消</button>
+            <button type="button" id="mp-defdir-save" class="btn btn-primary">保存设置</button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+
+      const closeFn = () => overlay.classList.add('hidden');
+      $('mp-defdir-close').addEventListener('click', closeFn);
+      $('mp-defdir-cancel').addEventListener('click', closeFn);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) closeFn(); });
+      $('mp-defdir-select').addEventListener('change', () => {
+        const isManual = $('mp-defdir-select').value === '__MANUAL__';
+        $('mp-defdir-manual-wrap').classList.toggle('ux-hidden', !isManual);
+        if (isManual) $('mp-defdir-cid').focus();
+      });
+      $('mp-defdir-save').addEventListener('click', async () => {
+        const v = $('mp-defdir-select').value;
+        const cid = v === '__MANUAL__' ? $('mp-defdir-cid').value.trim() : v;
+        await saveDefaultOutputCID(cid);
+        closeFn();
+      });
+    }
+  }
+
+  function parkExistingPanes() {
+    ensureDockAndModals();
+    const dock = $('mp-pane-dock');
+    PLUGINS.forEach((p) => {
+      const el = $(p.paneId);
+      if (el && el.parentElement !== dock) {
+        dock.appendChild(el);
+      }
+    });
+  }
+
+  function mountPluginWall() {
+    const viewRules = $('view-rules');
+    if (!viewRules || $('mp-plugin-wall')) return;
+
+    parkExistingPanes();
+    const oldCard = viewRules.querySelector(':scope > .card');
+    if (oldCard) oldCard.classList.add('ux-hidden');
+
+    const wall = document.createElement('div');
+    wall.id = 'mp-plugin-wall';
+    wall.innerHTML = `
+      <div class="mp-section-head">
+        <div>
+          <h2 class="mp-section-title">功能插件中心</h2>
+          <p class="mp-section-sub">点击任意功能卡片即可打开独立配置面板，所有规则修改均支持零请求本地重算预览。</p>
+        </div>
+      </div>
+      <div id="mp-plugin-grid" class="mp-plugin-grid"></div>
+    `;
+    viewRules.appendChild(wall);
+    renderPluginCards();
+  }
+
+  function pluginStatusSummary(key) {
+    if (key === 'categories') {
+      const cats = Array.isArray(cachedRules.categories) ? cachedRules.categories : [];
+      const enabled = cats.filter((c) => c.enabled !== false).length;
+      return { badge: `${enabled} 条生效`, badgeCls: 'badge-ok', stat: `共 ${cats.length} 条分类规则` };
+    }
+    if (key === 'naming') {
+      const cnt = Array.isArray(cachedRules.strip_prefixes) ? cachedRules.strip_prefixes.length : 0;
+      const yr = cachedRules.delete_before_year || 2020;
+      return { badge: `<${yr} 待删`, badgeCls: 'badge-info', stat: `自定义清洗词 ${cnt} 条` };
+    }
+    if (key === 'junk') {
+      const mb = cachedRules.small_video_mb ?? 100;
+      const kws = Array.isArray(cachedRules.ad_keywords) ? cachedRules.ad_keywords.length : 0;
+      return { badge: `小视频 <${mb}MB`, badgeCls: 'badge-warn', stat: `广告词 ${kws} 条` };
+    }
+    if (key === 'schedules') {
+      const en = cachedSchedules.filter((s) => s.enabled).length;
+      return {
+        badge: en > 0 ? `已启用 ${en} 个` : '未启用',
+        badgeCls: en > 0 ? 'badge-ok' : 'badge-neutral',
+        stat: `共 ${cachedSchedules.length} 个定时任务`,
+      };
+    }
+    if (key === 'folding') {
+      const on = Boolean(cachedDateCfg && cachedDateCfg.auto_enabled);
+      const mode = cachedDateCfg && cachedDateCfg.retention_mode === 'days'
+        ? `保留近 ${cachedDateCfg.retention_days || 14} 天`
+        : '保留当月';
+      return {
+        badge: on ? '自动开启' : '仅手动',
+        badgeCls: on ? 'badge-ok' : 'badge-neutral',
+        stat: mode,
+      };
+    }
+    return { badge: 'Prompt / JSON', badgeCls: 'badge-info', stat: '支持目录采样与方案导入' };
+  }
+
+  function renderPluginCards() {
+    const grid = $('mp-plugin-grid');
+    if (!grid) return;
+    grid.innerHTML = PLUGINS.map((p) => {
+      const st = pluginStatusSummary(p.key);
+      const quickBtn = p.key === 'folding'
+        ? `<button type="button" class="btn btn-secondary btn-xs" data-mp-quick-fold="1">立即折叠</button>`
+        : '';
+      return `
+        <article class="mp-plugin-card" data-mp-plugin="${p.key}">
+          <div class="mp-plugin-top">
+            <div class="mp-plugin-icon ${p.iconClass}">${p.iconSvg}</div>
+            <div class="mp-plugin-meta">
+              <div class="mp-plugin-title-row">
+                <span class="mp-plugin-name">${esc(p.name)}</span>
+                <span class="badge ${st.badgeCls}">${esc(st.badge)}</span>
+              </div>
+              <p class="mp-plugin-desc">${esc(p.desc)}</p>
+            </div>
+          </div>
+          <div class="mp-plugin-footer">
+            <span class="mp-plugin-stat">${esc(st.stat)}</span>
+            <div class="mp-plugin-actions">
+              ${quickBtn}
+              <button type="button" class="btn btn-primary btn-xs" data-mp-open="${p.key}">配置</button>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-mp-plugin]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('[data-mp-quick-fold]')) {
+          e.stopPropagation();
+          openPluginModal('folding');
+          window.setTimeout(() => { const b = $('btn-ark-da-run'); if (b) b.click(); }, 80);
+          return;
+        }
+        openPluginModal(card.dataset.mpPlugin);
+      });
+    });
+  }
+
+  function openPluginModal(key) {
+    const plugin = PLUGINS.find((p) => p.key === key);
+    if (!plugin) return;
+    ensureDockAndModals();
+    const body = $('mp-plugin-modal-body');
+    const footer = $('mp-plugin-modal-footer');
+    const dock = $('mp-pane-dock');
+
+    Array.from(body.children).forEach((ch) => dock.appendChild(ch));
+
+    const pane = $(plugin.paneId);
+    if (!pane) return;
+    activePluginKey = key;
+    $('mp-plugin-modal-title').textContent = plugin.name;
+    body.appendChild(pane);
+
+    if (plugin.kind === 'rules') {
+      footer.innerHTML = `
+        <button type="button" class="btn btn-ghost btn-sm" id="mp-foot-close">关闭</button>
+        <div class="mp-modal-footer-right">
+          <button type="button" class="btn btn-secondary btn-sm" id="mp-foot-save">保存规则</button>
+          <button type="button" class="btn btn-primary btn-sm" id="mp-foot-save-recompute">保存并重算当前方案</button>
+        </div>`;
+      $('mp-foot-save').addEventListener('click', () => { const b = $('btn-rules-save'); if (b) b.click(); });
+      $('mp-foot-save-recompute').addEventListener('click', () => { const b = $('btn-rules-save-recompute'); if (b) b.click(); });
+    } else if (plugin.kind === 'schedules') {
+      footer.innerHTML = `
+        <button type="button" class="btn btn-ghost btn-sm" id="mp-foot-close">关闭</button>
+        <div class="mp-modal-footer-right">
+          <button type="button" class="btn btn-primary btn-sm" id="mp-foot-new-sched">+ 新建定时任务</button>
+        </div>`;
+      $('mp-foot-new-sched').addEventListener('click', () => {
+        const b = $('btn-open-schedule-create');
+        if (b) b.click();
+      });
+      const schedBtn = document.querySelector('[data-sched-tab="content"]');
+      if (schedBtn) schedBtn.click();
+    } else if (plugin.kind === 'folding') {
+      footer.innerHTML = `
+        <button type="button" class="btn btn-ghost btn-sm" id="mp-foot-close">关闭</button>
+        <div class="mp-modal-footer-right">
+          <button type="button" class="btn btn-ghost btn-sm" id="mp-foot-fold-preset">推荐 7 天缓冲</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="mp-foot-fold-save">保存配置</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="mp-foot-fold-prev">预览</button>
+          <button type="button" class="btn btn-primary btn-sm" id="mp-foot-fold-run">立即折叠</button>
+        </div>`;
+      $('mp-foot-fold-preset').addEventListener('click', () => { const b = $('btn-ark-da-preset7'); if (b) b.click(); });
+      $('mp-foot-fold-save').addEventListener('click', () => { const b = $('btn-ark-da-save'); if (b) b.click(); });
+      $('mp-foot-fold-prev').addEventListener('click', () => { const b = $('btn-ark-da-preview'); if (b) b.click(); });
+      $('mp-foot-fold-run').addEventListener('click', () => { const b = $('btn-ark-da-run'); if (b) b.click(); });
+      const foldTab = document.querySelector('[data-sched-tab="folding"]');
+      if (foldTab) foldTab.click();
+    } else {
+      footer.innerHTML = `<div class="mp-modal-footer-right"><button type="button" class="btn btn-primary btn-sm" id="mp-foot-close">完成</button></div>`;
+    }
+
+    const closeBtn = $('mp-foot-close');
+    if (closeBtn) closeBtn.addEventListener('click', closePluginModal);
+    $('mp-plugin-modal').classList.remove('hidden');
+  }
+
+  function closePluginModal() {
+    const overlay = $('mp-plugin-modal');
+    const body = $('mp-plugin-modal-body');
+    const dock = $('mp-pane-dock');
+    if (body && dock) {
+      Array.from(body.children).forEach((ch) => dock.appendChild(ch));
+    }
+    if (overlay) overlay.classList.add('hidden');
+    activePluginKey = '';
+    refreshAllMetadata();
+  }
+
+  /* ==================== 3. MP Storage & Directories Center (replaces #view-schedules) ==================== */
+  function mountStorageCenter() {
+    const viewSched = $('view-schedules');
+    if (!viewSched || $('mp-storage-center')) return;
+
+    parkExistingPanes();
+    const oldCard = viewSched.querySelector(':scope > .card');
+    if (oldCard) oldCard.classList.add('ux-hidden');
+
+    const wrap = document.createElement('div');
+    wrap.id = 'mp-storage-center';
+    wrap.className = 'mp-storage-wrap';
+    wrap.innerHTML = `
+      <div class="mp-hero-dir-card">
+        <div class="mp-hero-dir-left">
+          <div class="mp-plugin-icon mp-icon-green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M9 14l2 2 4-4"/></svg>
+          </div>
+          <div class="mp-hero-dir-info">
+            <div class="mp-hero-dir-label">全局默认成品输出目录</div>
+            <div id="mp-hero-def-val" class="mp-hero-dir-value">读取中...</div>
+            <div class="field-hint">新建扫描与定时任务选择“跟随全局默认”时，所有整理后的成品都会输出到此目录。</div>
+          </div>
+        </div>
+        <div class="mp-hero-dir-right">
+          <label class="toggle-switch" title="把旧日期目录搬空后自动删除空壳">
+            <input type="checkbox" id="mp-hero-clean-shells" role="switch" checked />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-label">自动清理空日期壳</span>
+          </label>
+          <span id="mp-hero-sha1-badge" class="badge badge-neutral">SHA1 索引 0</span>
+          <button type="button" id="mp-hero-sync-btn" class="btn btn-secondary btn-sm">同步索引</button>
+          <button type="button" id="mp-hero-change-btn" class="btn btn-primary btn-sm">更改目录</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="mp-section-head">
+          <div>
+            <h2 class="mp-section-title">常用整理目录</h2>
+            <p class="mp-section-sub">先在这里给常用 115 目录起好别名，全站新建扫描和定时任务直接选中文名即可，不再反复填 CID。</p>
+          </div>
+          <button type="button" id="mp-btn-add-target" class="btn btn-primary btn-sm">+ 添加常用目录</button>
+        </div>
+        <div id="mp-custom-dirs-grid" class="mp-dir-card-grid"></div>
+      </div>
+
+      <div>
+        <div class="mp-section-head">
+          <div>
+            <h2 class="mp-section-title">Ark 系统初始化目录</h2>
+            <p class="mp-section-sub">由主程序“一键初始化云根目录”自动维护的标准 115 目录层级。</p>
+          </div>
+        </div>
+        <div id="mp-sys-dirs-grid" class="mp-dir-card-grid"></div>
+      </div>
+    `;
+    viewSched.appendChild(wrap);
+
+    $('mp-hero-change-btn').addEventListener('click', openDefaultDirModal);
+    $('mp-hero-sync-btn').addEventListener('click', () => {
+      const b = $('btn-sync-output-index');
+      if (b) b.click();
+    });
+    $('mp-hero-clean-shells').addEventListener('change', async (e) => {
+      const checked = e.target.checked;
+      const origChk = $('rule-clean-shells');
+      if (origChk) origChk.checked = checked;
+      try {
+        const nextRules = Object.assign({}, cachedRules, { auto_clean_empty_date_shells: checked });
+        cachedRules = await apiReq('/api/v1/rules', { method: 'PUT', body: nextRules });
+        toast(checked ? '已开启搬空旧日期壳自动清理' : '已关闭自动清理空日期壳', 'ok');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+    $('mp-btn-add-target').addEventListener('click', () => {
+      const proxyBtn = document.querySelector('[data-manage-targets]');
+      if (proxyBtn) proxyBtn.click();
+    });
+
+    renderStorageCenter();
+  }
+
+  async function saveDefaultOutputCID(cid) {
+    try {
+      const rules = Object.keys(cachedRules).length ? cachedRules : await apiReq('/api/v1/rules');
+      const next = Object.assign({}, rules, { default_output_root_cid: String(cid || '').trim() });
+      cachedRules = await apiReq('/api/v1/rules', { method: 'PUT', body: next });
+      const origInp = $('rule-default-output-cid');
+      if (origInp) origInp.value = cachedRules.default_output_root_cid || '';
+      toast(cachedRules.default_output_root_cid ? '默认成品输出目录已更新' : '已切换为默认原地整理', 'ok');
+      renderStorageCenter();
+      OUTPUT_PAIRS.forEach((p) => syncOutputModeUI(p, false));
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  function openDefaultDirModal() {
+    ensureDockAndModals();
+    const sel = $('mp-defdir-select');
+    const cur = defaultOutCID();
+    const opts = ['<option value="">不设独立成品库（默认在源目录原地整理）</option>'];
+    let matched = false;
+    cachedTargets.forEach((t) => {
+      if (!t.cid) return;
+      const cid = String(t.cid).trim();
+      if (cid === cur) matched = true;
+      opts.push(`<option value="${esc(cid)}">${esc(t.name || t.target_key || cid)}（CID: ${esc(cid)}）</option>`);
+    });
+    opts.push('<option value="__MANUAL__">手动输入其他目录 CID…</option>');
+    sel.innerHTML = opts.join('');
+
+    if (!cur) {
+      sel.value = '';
+      $('mp-defdir-manual-wrap').classList.add('ux-hidden');
+      $('mp-defdir-cid').value = '';
+    } else if (matched) {
+      sel.value = cur;
+      $('mp-defdir-manual-wrap').classList.add('ux-hidden');
+      $('mp-defdir-cid').value = cur;
+    } else {
+      sel.value = '__MANUAL__';
+      $('mp-defdir-manual-wrap').classList.remove('ux-hidden');
+      $('mp-defdir-cid').value = cur;
+    }
+    $('mp-default-dir-modal').classList.remove('hidden');
+  }
+
+  function renderStorageCenter() {
+    const defVal = $('mp-hero-def-val');
+    if (!defVal) return;
+
+    const curDef = defaultOutCID();
+    const curName = targetNameByCID(curDef);
+    if (!curDef) {
+      defVal.innerHTML = `<span>原地整理</span><span class="badge badge-neutral">未指定独立成品库</span>`;
+    } else if (curName) {
+      defVal.innerHTML = `<span>${esc(curName)}</span><span class="badge badge-ok">CID: ${esc(curDef)}</span>`;
+    } else {
+      defVal.innerHTML = `<span>自定义目录</span><span class="badge badge-ok">CID: ${esc(curDef)}</span>`;
+    }
+
+    const chk = $('mp-hero-clean-shells');
+    if (chk) chk.checked = cachedRules.auto_clean_empty_date_shells !== false;
+    const sha1El = $('mp-hero-sha1-badge');
+    if (sha1El) sha1El.textContent = `SHA1 索引 ${cachedIndexStats.indexed_count || 0}`;
+
+    const sysDirs = cachedTargets.filter((t) => !t.deletable);
+    const customDirs = cachedTargets.filter((t) => t.deletable);
+
+    const renderDirCard = (t, allowDel) => {
+      const cid = String(t.cid || '').trim();
+      const isDef = Boolean(curDef && cid === curDef);
+      return `
+        <div class="mp-dir-card ${isDef ? 'is-default' : ''}">
+          <div class="mp-dir-card-top">
+            <div class="mp-dir-name">${esc(t.name || t.target_key)}</div>
+            ${isDef ? '<span class="badge badge-ok">当前默认成品库</span>' : `<span class="badge badge-neutral">${allowDel ? '自定义' : '系统目录'}</span>`}
+          </div>
+          <div class="mp-dir-cid">CID: ${esc(cid || '--')} · 深度 ${t.depth || 10}</div>
+          <div class="mp-dir-card-foot">
+            ${isDef
+              ? '<span class="text-xs text-muted">新建任务默认输出到此</span>'
+              : `<button type="button" class="btn btn-secondary btn-xs" data-mp-set-def="${esc(cid)}">设为默认成品库</button>`}
+            ${allowDel ? `<button type="button" class="btn btn-ghost btn-xs" data-mp-del-target="${esc(t.id)}">删除</button>` : ''}
+          </div>
+        </div>`;
+    };
+
+    const customGrid = $('mp-custom-dirs-grid');
+    if (customGrid) {
+      customGrid.innerHTML = customDirs.length
+        ? customDirs.map((t) => renderDirCard(t, true)).join('')
+        : `<div class="mp-dir-card" style="grid-column:1/-1;align-items:center;text-align:center;padding:24px;">
+             <div class="text-muted">还没有添加自定义常用目录，点击右上角「+ 添加常用目录」为你的成品库或待整理目录起个好记的名字。</div>
+           </div>`;
+    }
+
+    const sysGrid = $('mp-sys-dirs-grid');
+    if (sysGrid) {
+      sysGrid.innerHTML = sysDirs.length
+        ? sysDirs.map((t) => renderDirCard(t, false)).join('')
+        : '<div class="text-muted text-xs">尚未初始化 115 云根目录，请在主站「系统设置 → 115 与云目录」中一键初始化。</div>';
+    }
+
+    document.querySelectorAll('[data-mp-set-def]').forEach((btn) => {
+      btn.addEventListener('click', () => saveDefaultOutputCID(btn.dataset.mpSetDef));
+    });
+    document.querySelectorAll('[data-mp-del-target]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await apiReq(`/api/v1/targets/${encodeURIComponent(btn.dataset.mpDelTarget)}`, { method: 'DELETE' });
+          toast('已移除常用目录', 'ok');
+          await refreshAllMetadata();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    });
+  }
+
+  /* ==================== 4. Clean Scan & Schedule Modals ==================== */
+  const TARGET_PAIRS = [
+    { selectId: 'scan-target-select', inputId: 'scan-target-cid', label: '扫描目标目录' },
+    { selectId: 'sched-target-select', inputId: 'sched-target-cid', label: '定时整理目标目录' },
+    { selectId: 'ai-cid-target-select', inputId: 'ai-cid-input', label: '采样目标目录' },
+  ];
+  const OUTPUT_PAIRS = [
+    { inputId: 'scan-output-cid', modeId: 'scan-output-mode', quickId: 'scan-output-quick' },
+    { inputId: 'sched-output-cid', modeId: 'sched-output-mode', quickId: 'sched-output-quick' },
+  ];
+
+  function cleanTargetOptions(sel) {
+    if (!sel) return;
+    Array.from(sel.options).forEach((opt) => {
+      if (opt.value === '') { opt.textContent = '手动输入其他 CID…'; return; }
+      const cleaned = opt.textContent.replace(/\s*\(CID:\s*[^)]*\)\s*$/i, '').trim();
+      if (cleaned) opt.textContent = cleaned;
+    });
+    const emptyOpt = Array.from(sel.options).find((o) => o.value === '');
+    if (emptyOpt && sel.options.length > 1) sel.appendChild(emptyOpt);
+  }
+
+  function syncTargetPair(pair) {
+    const sel = $(pair.selectId);
+    const inp = $(pair.inputId);
+    if (!sel || !inp) return;
+    const fieldWrap = inp.closest('.field');
+    const badgeId = `${pair.selectId}-cid-hint`;
+    let badge = $(badgeId);
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = badgeId;
+      badge.className = 'ux-cid-badge';
+      const parentField = sel.closest('.field');
+      if (parentField) parentField.appendChild(badge);
+    }
+    if (sel.value) {
+      if (fieldWrap) fieldWrap.classList.add('ux-hidden');
+      const cid = inp.value.trim();
+      badge.textContent = cid ? `当前目录 CID：${cid}` : '';
+      badge.classList.toggle('ux-hidden', !cid);
+    } else {
+      if (fieldWrap) fieldWrap.classList.remove('ux-hidden');
+      badge.classList.add('ux-hidden');
+    }
+  }
+
+  function initModalEnhancements() {
+    TARGET_PAIRS.forEach((pair) => {
+      const sel = $(pair.selectId);
+      const inp = $(pair.inputId);
+      if (!sel || !inp) return;
+      const lbl = document.querySelector(`label[for="${pair.selectId}"]`);
+      if (lbl) lbl.textContent = pair.label;
+      const inpLbl = document.querySelector(`label[for="${pair.inputId}"]`);
+      if (inpLbl) inpLbl.textContent = '手动填写目录 CID';
+      sel.addEventListener('change', () => window.setTimeout(() => syncTargetPair(pair), 10));
+      cleanTargetOptions(sel);
+      syncTargetPair(pair);
+    });
+
+    OUTPUT_PAIRS.forEach((pair) => {
+      const inp = $(pair.inputId);
+      if (!inp || $(pair.modeId)) return;
+      const field = inp.closest('.field');
+      if (!field) return;
+      const lbl = field.querySelector(`label[for="${pair.inputId}"]`);
+      if (lbl) lbl.textContent = '整理后输出到哪里';
+
+      const modeSel = document.createElement('select');
+      modeSel.id = pair.modeId;
+      modeSel.className = 'select';
+      modeSel.innerHTML = `
+        <option value="follow_default">${esc(formatDefaultOutLabel())}</option>
+        <option value="in_place">在源目录原地整理（不移动出源目录）</option>
+        <option value="custom">指定其他输出目录…</option>`;
+
+      const customWrap = document.createElement('div');
+      customWrap.id = `${pair.modeId}-custom-wrap`;
+      customWrap.className = 'ux-hidden';
+      customWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:8px;';
+
+      const quickSel = document.createElement('select');
+      quickSel.id = pair.quickId;
+      quickSel.className = 'select';
+      quickSel.addEventListener('change', () => { if (quickSel.value) inp.value = quickSel.value; });
+
+      inp.placeholder = '输入目标输出目录的 115 CID';
+      field.insertBefore(modeSel, inp);
+      customWrap.appendChild(quickSel);
+      customWrap.appendChild(inp);
+      field.appendChild(customWrap);
+
+      modeSel.addEventListener('change', () => syncOutputModeUI(pair, false));
+      syncOutputModeUI(pair, true);
+    });
+
+    const scanForm = $('form-scan');
+    if (scanForm && !$('ux-scan-adv')) {
+      const recentField = $('scan-recent-days') && $('scan-recent-days').closest('.field');
+      const depthRow = $('scan-depth') && $('scan-depth').closest('.form-grid-2');
+      const footer = scanForm.querySelector('.modal-footer');
+      if (recentField && depthRow && footer) {
+        const det = document.createElement('details');
+        det.id = 'ux-scan-adv';
+        det.className = 'ux-adv-box';
+        det.innerHTML = '<summary>高级选项（扫描深度 / 最近天数 / 快照刷新）</summary><div class="ux-adv-body"></div>';
+        det.querySelector('.ux-adv-body').append(recentField, depthRow);
+        scanForm.insertBefore(det, footer);
+      }
+    }
+
+    const schedForm = $('form-schedule');
+    if (schedForm && !$('ux-sched-adv')) {
+      const depthField = $('sched-depth') && $('sched-depth').closest('.field');
+      const recentField = $('sched-recent-days') && $('sched-recent-days').closest('.field');
+      const maxField = $('sched-max-items') && $('sched-max-items').closest('.field');
+      const pauseToggle = $('sched-pause-ark') && $('sched-pause-ark').closest('.toggle-switch');
+      const footer = schedForm.querySelector('.modal-footer');
+      if (depthField && recentField && maxField && footer) {
+        const det = document.createElement('details');
+        det.id = 'ux-sched-adv';
+        det.className = 'ux-adv-box';
+        det.innerHTML = '<summary>高级选项（扫描深度 / 最近天数 / 熔断上限 / 暂停巡检）</summary><div class="ux-adv-body"></div>';
+        const body = det.querySelector('.ux-adv-body');
+        const g = document.createElement('div');
+        g.className = 'form-grid-2';
+        g.append(depthField, recentField);
+        body.append(g, maxField);
+        if (pauseToggle) body.appendChild(pauseToggle);
+        schedForm.insertBefore(det, footer);
+      }
+    }
+
+    ['form-scan', 'form-schedule'].forEach((fid) => {
+      const form = $(fid);
+      if (!form) return;
+      form.querySelectorAll('.form-grid-2').forEach((g) => {
+        if (g.children.length <= 1) g.classList.add('ux-grid-single');
+      });
+    });
+
+    const addHint = (id, text) => {
+      const el = $(id);
+      const field = el && el.closest('.field');
+      if (!field || field.querySelector(`[data-mp-hint="${id}"]`)) return;
+      const d = document.createElement('div');
+      d.className = 'field-hint';
+      d.dataset.mpHint = id;
+      d.textContent = text;
+      field.appendChild(d);
+    };
+    const cronLbl = document.querySelector('label[for="sched-cron"]');
+    if (cronLbl) cronLbl.textContent = '定时触发时间（点下方快捷选项或手填 Cron）';
+    addHint('sched-depth', '递归扫描的子目录层数，默认 10 层。');
+    addHint('scan-depth', '递归扫描的子目录层数，默认 10 层。');
+    addHint('sched-recent-days', '填 0 表示全量扫描；日常增量建议填 3~7 天。');
+    addHint('scan-recent-days', '填 0 表示扫描全部；填 7 仅扫近 7 天日期目录。');
+    addHint('sched-max-items', '安全保护：单次待执行条目超过此数量时自动暂停，防止误操作大批量搬乱文件。');
+    addHint('rule-delete-year', '早于此年份的老旧资源将直接归入“待删除”分类，等待确认清理。');
+    addHint('rule-strip-prefixes', '区分大小写，每行填一条（如 www.98T.la@）；开头的常见网址和 Emoji 已内置自动清除。');
+    addHint('rule-small-video', '小于该体积（MB）的视频将归入待清理；设为 0 表示不按体积过滤。');
+    addHint('rule-ad-max-mb', '仅当文件命中广告词且体积小于此上限时才判定为广告，避免误伤大体积正片。');
+    addHint('rule-dedup-policy', '发现内容（SHA1）完全相同的重复文件时，优先保留哪一份。');
+    addHint('rule-small-dirs', '仅对路径包含这些关键词的目录启用小视频过滤；留空则对所有目录生效。');
+  }
+
+  function syncOutputModeUI(pair, fromInput = false) {
+    const inp = $(pair.inputId);
+    const modeSel = $(pair.modeId);
+    const quickSel = $(pair.quickId);
+    if (!inp || !modeSel) return;
+
+    const defOpt = modeSel.querySelector('option[value="follow_default"]');
+    if (defOpt) defOpt.textContent = formatDefaultOutLabel();
+
+    if (fromInput) {
+      const raw = inp.value.trim();
+      if (!raw) modeSel.value = 'follow_default';
+      else if (raw === IN_PLACE_SENTINEL) modeSel.value = 'in_place';
+      else modeSel.value = 'custom';
+    }
+
+    const mode = modeSel.value;
+    const customWrap = $(`${pair.modeId}-custom-wrap`);
+    if (mode === 'follow_default') {
+      inp.value = '';
+      if (customWrap) customWrap.classList.add('ux-hidden');
+    } else if (mode === 'in_place') {
+      inp.value = IN_PLACE_SENTINEL;
+      if (customWrap) customWrap.classList.add('ux-hidden');
+    } else {
+      if (inp.value === IN_PLACE_SENTINEL) inp.value = '';
+      if (customWrap) customWrap.classList.remove('ux-hidden');
+      if (quickSel) {
+        const opts = ['<option value="">-- 从已有目录快捷选择，或在下方手填 CID --</option>'];
+        cachedTargets.forEach((t) => {
+          if (t.cid) opts.push(`<option value="${esc(t.cid)}">${esc(t.name || t.target_key || t.cid)}</option>`);
+        });
+        quickSel.innerHTML = opts.join('');
+        if (inp.value && Array.from(quickSel.options).some((o) => o.value === inp.value)) quickSel.value = inp.value;
+      }
+    }
+  }
+
+  async function refreshAllMetadata() {
+    try {
+      const [tData, rData, sData, dData, iData] = await Promise.all([
+        apiReq('/api/v1/targets').catch(() => null),
+        apiReq('/api/v1/rules').catch(() => null),
+        apiReq('/api/v1/schedules').catch(() => null),
+        apiReq('/api/v1/ark-date-archive/config').catch(() => null),
+        apiReq('/api/v1/output-index/stats').catch(() => null),
+      ]);
+      if (tData && Array.isArray(tData.items)) cachedTargets = tData.items;
+      if (rData && typeof rData === 'object') cachedRules = rData;
+      if (sData && Array.isArray(sData.items)) cachedSchedules = sData.items;
+      if (dData && typeof dData === 'object') cachedDateCfg = dData;
+      if (iData && typeof iData === 'object') cachedIndexStats = iData;
+
+      renderPluginCards();
+      renderStorageCenter();
+      TARGET_PAIRS.forEach((p) => { cleanTargetOptions($(p.selectId)); syncTargetPair(p); });
+      OUTPUT_PAIRS.forEach((p) => syncOutputModeUI(p, false));
+    } catch {}
+  }
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function mpFetch(input, init) {
+    const resp = await origFetch(input, init);
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = (init && init.method) ? String(init.method).toUpperCase() : 'GET';
+      if (resp.ok && method !== 'GET' && /\/api\/v1\/(rules|targets|schedules|ark-date-archive|output-index)/.test(url)) {
+        window.setTimeout(refreshAllMetadata, 120);
+      } else if (resp.ok && /\/api\/v1\/targets(?:\?|$)/.test(url)) {
+        window.setTimeout(() => {
+          TARGET_PAIRS.forEach((p) => { cleanTargetOptions($(p.selectId)); syncTargetPair(p); });
+        }, 40);
+      }
+    } catch {}
+    return resp;
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    relabelNavigation();
+    mountPluginWall();
+    mountStorageCenter();
+    initModalEnhancements();
+    refreshAllMetadata();
+
+    document.querySelectorAll('[data-tab="schedules"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.setTimeout(() => {
+          const t = $('page-title');
+          if (t) t.textContent = '存储与目录';
+          refreshAllMetadata();
+        }, 20);
+      });
+    });
+    document.querySelectorAll('[data-tab="rules"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.setTimeout(() => {
+          const t = $('page-title');
+          if (t) t.textContent = '功能插件';
+          refreshAllMetadata();
+        }, 20);
+      });
+    });
+    const aiShortcut = $('btn-review-goto-ai');
+    if (aiShortcut) {
+      aiShortcut.addEventListener('click', () => {
+        window.setTimeout(() => openPluginModal('ai'), 60);
+      });
+    }
+
+    ['modal-scan', 'modal-schedule'].forEach((id) => {
+      const modal = $(id);
+      if (!modal || typeof MutationObserver === 'undefined') return;
+      const obs = new MutationObserver(() => {
+        if (!modal.classList.contains('hidden')) {
+          window.setTimeout(() => {
+            TARGET_PAIRS.forEach((p) => { cleanTargetOptions($(p.selectId)); syncTargetPair(p); });
+            OUTPUT_PAIRS.forEach((p) => syncOutputModeUI(p, true));
+          }, 30);
+        }
+      });
+      obs.observe(modal, { attributes: true, attributeFilter: ['class'] });
+    });
+  });
+})();
