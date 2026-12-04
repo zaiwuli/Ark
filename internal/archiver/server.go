@@ -1,6 +1,7 @@
 package archiver
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"encoding/csv"
 	"encoding/json"
@@ -105,7 +106,7 @@ func (s *Server) registerRoutes() {
 			return
 		}
 		p := strings.TrimPrefix(r.URL.Path, "/")
-		if p != "" {
+		if p != "" && p != "index.html" {
 			if f, err := distFS.Open(p); err == nil {
 				_ = f.Close()
 				fileServer.ServeHTTP(w, r)
@@ -116,6 +117,9 @@ func (s *Server) registerRoutes() {
 		if err != nil {
 			http.NotFound(w, r)
 			return
+		}
+		if !bytes.Contains(indexBytes, []byte("live_ux.js")) {
+			indexBytes = bytes.Replace(indexBytes, []byte("</body>"), []byte("  <script src=\"live_ux.js\"></script>\n</body>"), 1)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
