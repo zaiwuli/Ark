@@ -877,3 +877,50 @@ func hashRequest(kind string, payload []byte, autoExtract bool) string {
 	h.Write(payload)
 	return hex.EncodeToString(h.Sum(nil))
 }
+
+type CloudFolderEntry struct {
+	CID  string `json:"cid"`
+	Name string `json:"name"`
+}
+
+type CloudFolderList struct {
+	CID     string             `json:"cid"`
+	Path    []string           `json:"path"`
+	Folders []CloudFolderEntry `json:"folders"`
+}
+
+// ListCloudFolders lists immediate child folders of a 115 directory using the cached client.
+func (s *Service) ListCloudFolders(ctx context.Context, cid string) (CloudFolderList, error) {
+	cid = strings.TrimSpace(cid)
+	if cid == "" {
+		cid = "0"
+	}
+	cloud, _ := s.snapshotCloud()
+	if cloud == nil {
+		return CloudFolderList{}, ErrP115NotConfigured
+	}
+	var pathParts []string
+	if cid != "0" {
+		if parts, err := cloud.DirectoryPath(ctx, cid); err == nil {
+			pathParts = parts
+		}
+	}
+	folders := make([]CloudFolderEntry, 0, 32)
+	offset := 0
+	for pageNum := 0; pageNum < 5; pageNum++ {
+		page, err := cloud.Files(ctx, cid, offset)
+		if err != nil {
+			return CloudFolderList{}, err
+		}
+		for _, f := range page.Files {
+			if f.IsDir && f.CID != "" {
+				folders = append(folders, CloudFolderEntry{CID: f.CID, Name: f.Name})
+			}
+		}
+		if page.NextOffset == nil || *page.NextOffset <= offset {
+			break
+		}
+		offset = *page.NextOffset
+	}
+	return CloudFolderList{CID: cid, Path: pathParts, Folders: folders}, nil
+}

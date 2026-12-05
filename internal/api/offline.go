@@ -619,3 +619,16 @@ func (s *Server) writeDomainError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
 	}
 }
+
+func (s *Server) handleListP115Folders(w http.ResponseWriter, r *http.Request) {
+	cid := strings.TrimSpace(r.URL.Query().Get("cid"))
+	if cid == "" {
+		cid = "0"
+	}
+	res, err := s.pipeline.ListCloudFolders(r.Context(), cid)
+	if err != nil {
+		s.writeDomainError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}

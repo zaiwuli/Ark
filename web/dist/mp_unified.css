@@ -568,3 +568,164 @@ body.mp-mode-archiver #btn-archiver-scan {
   font-size: 13px;
   color: var(--text);
 }
+
+/* 12. Visual 115 Folder Picker Modal & 4-Step Onboarding Checklist */
+.mp-cid-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.mp-cid-input-wrap > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mp-fp-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 28px 16px 20px;
+  overflow-y: auto;
+}
+.mp-fp-mask.open { display: flex; }
+.mp-fp-dialog {
+  width: 560px;
+  max-width: 100%;
+  max-height: calc(100vh - 56px);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mp-fp-head {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mp-fp-title { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--text); }
+.mp-fp-crumb {
+  padding: 10px 18px;
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.mp-fp-crumb button {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mp-fp-crumb button:hover { background: var(--accent-soft); }
+.mp-fp-search-bar {
+  padding: 10px 18px 6px;
+}
+.mp-fp-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 220px;
+  max-height: 52vh;
+}
+.mp-fp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  transition: border-color 0.15s, background 0.15s;
+}
+.mp-fp-row:hover { border-color: var(--accent); background: var(--surface-hover); }
+.mp-fp-row-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-fp-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 4-Step First-Time Onboarding Checklist */
+.mp-checklist-card {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-solid);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+.mp-checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.mp-checklist-title { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--text); }
+.mp-checklist-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.mp-cl-step {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.mp-cl-step:hover { border-color: var(--accent); }
+.mp-cl-step.done { opacity: 0.72; border-color: rgba(22, 163, 74, 0.35); }
+.mp-cl-step-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; }
+.mp-cl-step-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.mp-cl-step-desc { font-size: 11.5px; color: var(--muted); }
+@media (max-width: 960px) {
+  .mp-checklist-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .mp-checklist-steps { grid-template-columns: 1fr; }
+}
