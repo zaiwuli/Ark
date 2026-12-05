@@ -597,6 +597,7 @@
       $('mp-defdir-cid').value = cur;
     }
     $('mp-default-dir-modal').classList.remove('hidden');
+    attachFolderPickersToArchiverCIDs();
   }
 
   function renderStorageCenter() {
@@ -954,6 +955,10 @@
     mountRegexPluginPane();
     mountLiveRegexTester();
     wireUnifiedJumpsAndLiveSearch();
+    attachFolderPickersToArchiverCIDs();
+    applyPlainChineseTerminology();
+    mountVisualScheduleFrequency();
+    mountReviewDoneNextStep();
     if (isUnifiedEmbed && window.parent !== window) { try { window.parent.postMessage({ type: 'ark-unified-ready' }, window.location.origin); } catch {} }
     mountUnifiedWorkbenchBar();
     mountStorageCenter();
@@ -1624,6 +1629,178 @@
         }));
       }).observe(toastBox, { childList: true });
     }
+  }
+
+
+  /* === V6 Usability Overhaul: 115 Visual Folder Picker, Plain Chinese Terms, Next-Step Banners, Visual Cron Picker === */
+  const fpPendingRequests = new Map();
+
+  function request115FolderPick(initialCid, onPicked) {
+    const reqId = 'fp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    fpPendingRequests.set(reqId, onPicked);
+    if (isUnifiedEmbed && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: 'ark-open-folder-picker', requestId: reqId, initialCid: initialCid || '0' }, window.location.origin);
+        return;
+      } catch {}
+    }
+    toast('请在主控制台内使用可视化 115 目录浏览，或直接输入目录 CID', 'info');
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== window.location.origin) return;
+    const d = ev.data || {};
+    if (d.type === 'ark-folder-picked' && d.requestId && fpPendingRequests.has(d.requestId)) {
+      const cb = fpPendingRequests.get(d.requestId);
+      fpPendingRequests.delete(d.requestId);
+      if (typeof cb === 'function') cb({ cid: d.cid, name: d.name });
+    }
+  });
+
+  function attachFolderPickersToArchiverCIDs() {
+    if (!isUnifiedEmbed) return;
+    const cidInputs = [
+      'target-new-cid', 'mp-defdir-cid', 'scan-target-cid', 'scan-out-cid',
+      'sched-target-cid', 'sched-out-cid', 'ai-cid-input', 'rule-default-output-cid'
+    ];
+    cidInputs.forEach((id) => {
+      const inp = $(id);
+      if (!inp || inp.dataset.mpFpAttached) return;
+      inp.dataset.mpFpAttached = '1';
+      const wrap = document.createElement('div');
+      wrap.className = 'mp-cid-row';
+      inp.parentNode.insertBefore(wrap, inp);
+      wrap.appendChild(inp);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary btn-sm';
+      btn.style.flexShrink = '0';
+      btn.textContent = '浏览网盘';
+      btn.addEventListener('click', () => {
+        request115FolderPick(inp.value.trim() || '0', (picked) => {
+          inp.value = picked.cid;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+          // Also auto-fill folder name if adding a custom dir
+          if (id === 'target-new-cid') {
+            const nameIn = $('target-new-name');
+            if (nameIn && !nameIn.value.trim() && picked.name) nameIn.value = picked.name;
+          }
+        });
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function applyPlainChineseTerminology() {
+    // 1. Friendly Dry Run & Real Exec labels
+    const dryBtn = $('btn-exec-dryrun');
+    if (dryBtn && dryBtn.textContent.includes('Dry Run')) {
+      dryBtn.textContent = '先模拟检查（不改文件）';
+    }
+    const realBtn = $('btn-exec-real');
+    if (realBtn && realBtn.textContent.trim() === '正式执行') {
+      realBtn.textContent = '开始整理';
+    }
+    // 2. Friendly P0~P4 phase chips
+    const phaseMap = {
+      '0': '清理广告', '1': '隔离旧片', '2': '移动目录', '3': '整理单文件', '4': '清理空壳'
+    };
+    document.querySelectorAll('#run-banner-phases .phase-chip').forEach((chip) => {
+      const p = chip.dataset.phase;
+      if (phaseMap[p]) chip.textContent = phaseMap[p];
+    });
+    // 3. Friendly policy dropdown options in Schedule modal
+    const polSel = $('sched-policy');
+    if (polSel) {
+      Array.from(polSel.options).forEach((opt) => {
+        if (opt.value === 'auto_safe_only') opt.textContent = '仅自动整理安全项（推荐）';
+        if (opt.value === 'plan_only') opt.textContent = '仅生成预览方案（不改动文件）';
+      });
+    }
+  }
+
+  function mountVisualScheduleFrequency() {
+    const cronIn = $('sched-cron');
+    if (!cronIn || $('mp-sched-simple')) return;
+    const box = document.createElement('div');
+    box.id = 'mp-sched-simple';
+    box.className = 'mp-sched-simple';
+    box.innerHTML = `
+      <select class="select" id="mp-sched-freq" aria-label="执行频率">
+        <option value="daily">每天定时执行</option>
+        <option value="weekly_sun">每周日定时执行</option>
+        <option value="every6h">每隔 6 小时执行</option>
+        <option value="custom">自定义 Cron 表达式</option>
+      </select>
+      <input type="time" class="input" id="mp-sched-time" value="03:30" aria-label="执行时间" />
+    `;
+    cronIn.parentNode.insertBefore(box, cronIn);
+
+    const hint = document.createElement('div');
+    hint.id = 'mp-sched-human-hint';
+    hint.className = 'field-hint';
+    cronIn.parentNode.insertBefore(hint, cronIn.nextSibling);
+
+    const syncFromVisual = () => {
+      const freq = $('mp-sched-freq').value;
+      const tVal = $('mp-sched-time').value || '03:30';
+      const [hh, mm] = tVal.split(':').map((x) => parseInt(x, 10) || 0);
+      if (freq === 'daily') {
+        cronIn.value = `${mm} ${hh} * * *`;
+        hint.textContent = `将于每天 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} 自动执行`;
+        $('mp-sched-time').style.display = '';
+      } else if (freq === 'weekly_sun') {
+        cronIn.value = `${mm} ${hh} * * 0`;
+        hint.textContent = `将于每周日 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} 自动执行`;
+        $('mp-sched-time').style.display = '';
+      } else if (freq === 'every6h') {
+        cronIn.value = `0 */6 * * *`;
+        hint.textContent = '将于每隔 6 小时整点自动执行一次';
+        $('mp-sched-time').style.display = 'none';
+      } else {
+        hint.textContent = '当前使用自定义 5 段 Cron 表达式（分 时 日 月 周）';
+        $('mp-sched-time').style.display = 'none';
+      }
+      cronIn.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    $('mp-sched-freq').addEventListener('change', syncFromVisual);
+    $('mp-sched-time').addEventListener('change', syncFromVisual);
+    syncFromVisual();
+  }
+
+  function mountReviewDoneNextStep() {
+    const revList = $('review-list');
+    const revView = $('view-review');
+    if (!revList || !revView || typeof MutationObserver === 'undefined') return;
+    const syncDoneBar = () => {
+      const planSel = $('plan-select');
+      const hasPlan = !!(planSel && planSel.value);
+      const badge = $('nav-review-badge') || $('embed-review-badge');
+      const pending = badge && !badge.classList.contains('hidden') ? (parseInt(badge.textContent || '0', 10) || 0) : 0;
+      let bar = $('mp-review-done-bar');
+      if (hasPlan && pending === 0) {
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.id = 'mp-review-done-bar';
+          bar.className = 'mp-nextstep-banner';
+          bar.innerHTML = `
+            <span><strong>所有待确认条目已处理完毕！</strong>可以前往「计划总览」检查并开始整理。</span>
+            <button type="button" class="btn btn-primary btn-sm" id="mp-goto-overview-btn">前往检查并执行 →</button>
+          `;
+          revView.insertBefore(bar, revView.firstChild);
+          $('mp-goto-overview-btn').addEventListener('click', () => {
+            const ovTab = document.querySelector('[data-wb-tab="overview"], .embed-subtab[data-tab="overview"], .nav-item[data-tab="overview"]');
+            if (ovTab) ovTab.click();
+          });
+        }
+      } else if (bar) {
+        bar.remove();
+      }
+    };
+    new MutationObserver(syncDoneBar).observe(revList, { childList: true });
+    window.setTimeout(syncDoneBar, 900);
   }
 
 })();

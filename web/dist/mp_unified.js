@@ -198,6 +198,7 @@
         <div class="mp-u-toolbar">
           <div class="mp-u-pills" id="mp-u-pills">
             <button type="button" class="mp-u-pill active" data-cat="all">全部插件 (${UNIFIED_PLUGINS.length})</button>
+            <button type="button" class="mp-u-pill" data-cat="common">常用必配 (6)</button>
             <button type="button" class="mp-u-pill" data-cat="storage">存储与连接 (${UNIFIED_PLUGINS.filter(p => p.cat === 'storage').length})</button>
             <button type="button" class="mp-u-pill" data-cat="ingest">采集与解压 (${UNIFIED_PLUGINS.filter(p => p.cat === 'ingest').length})</button>
             <button type="button" class="mp-u-pill" data-cat="archive">整理与归档 (${UNIFIED_PLUGINS.filter(p => p.cat === 'archive').length})</button>
@@ -215,7 +216,6 @@
         pluginCatFilter = btn.dataset.cat;
         $('mp-u-pills').querySelectorAll('.mp-u-pill').forEach((b) => b.classList.toggle('active', b === btn));
         renderUnifiedPlugins();
-    mountUXPolish();
       });
       $('mp-u-search').addEventListener('input', (e) => {
         pluginSearchQuery = e.target.value || '';
@@ -344,9 +344,10 @@
     ];
     let html = '';
     groups.forEach((g) => {
-      if (pluginCatFilter !== 'all' && pluginCatFilter !== g.key) return;
+      const COMMON_IDS = new Set(['cloud115', 'storage', 'sources', 'categories', 'naming', 'schedules']);
+      if (pluginCatFilter !== 'all' && pluginCatFilter !== 'common' && pluginCatFilter !== g.key) return;
       const list = UNIFIED_PLUGINS.filter((p) =>
-        p.cat === g.key && (!q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
+        p.cat === g.key && (pluginCatFilter !== 'common' || COMMON_IDS.has(p.id)) && (!q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
       );
       if (!list.length) return;
       html += `<div class="mp-u-sec-head"><div><h2 class="mp-u-sec-title">${g.title}<span class="mp-u-count">${list.length}</span></h2><p class="mp-u-sec-desc">${g.desc}</p></div></div>`;
@@ -482,6 +483,10 @@
     } else if (data.type === 'ark-unified-goto-plugin' && data.plugin) {
       const targetP = UNIFIED_PLUGINS.find((x) => x.pluginKey === data.plugin || x.id === data.plugin);
       if (targetP) openArchiverPluginView(targetP);
+    } else if (data.type === 'ark-open-folder-picker') {
+      open115FolderPicker((picked) => {
+        sendToArchiver({ type: 'ark-folder-picked', requestId: data.requestId, cid: picked.cid, name: picked.name });
+      }, data.initialCid || '0');
     } else if (data.type === 'ark-unified-goto-workbench') {
       unifiedSwitchTab('workbench');
       if (data.tab) {
@@ -505,7 +510,9 @@
   function boot() {
     ensureUnifiedDOM();
     renderUnifiedPlugins();
-
+    mountUXPolish();
+    mountFolderPickerUI();
+    mountOnboardingChecklist();
   }
 
   if (document.readyState === 'loading') {
@@ -780,6 +787,235 @@
       new MutationObserver(checkOnboard).observe(p115Status, { childList: true, subtree: true, characterData: true });
       if (typeof window.loadP115 === 'function') { try { window.loadP115(); } catch {} }
     }
+  }
+
+
+  /* === Visual 115 Cloud Folder Picker + 4-Step Onboarding Checklist === */
+  let fpCallback = null;
+  let fpCurrentCid = '0';
+  let fpCurrentName = '115 网盘根目录';
+  let fpStack = [];
+  let fpAllFolders = [];
+
+  function mountFolderPickerUI() {
+    if (!$('mp-fp-mask')) {
+      const mask = document.createElement('div');
+      mask.id = 'mp-fp-mask';
+      mask.className = 'mp-fp-mask';
+      mask.innerHTML = `
+        <div class="mp-fp-dialog" role="dialog" aria-modal="true" aria-label="选择 115 云盘目录">
+          <div class="mp-fp-head">
+            <h3 class="mp-fp-title">浏览 115 网盘目录</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="mp-fp-close">关闭</button>
+          </div>
+          <div class="mp-fp-crumb" id="mp-fp-crumb"></div>
+          <div class="mp-fp-search-bar">
+            <input type="text" class="mp-u-search" style="width:100%;" id="mp-fp-search" placeholder="筛选当前目录子文件夹..." />
+          </div>
+          <div class="mp-fp-list" id="mp-fp-list"></div>
+          <div class="mp-fp-foot">
+            <span style="font-size:12px;color:var(--muted);" id="mp-fp-cur-info">当前 CID: 0</span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="mp-fp-up" style="display:none;">↑ 返回上级</button>
+              <button type="button" class="btn btn-primary btn-sm" id="mp-fp-pick-cur">选择当前目录</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(mask);
+      mask.addEventListener('click', (e) => { if (e.target === mask) close115FolderPicker(); });
+      $('mp-fp-close').addEventListener('click', close115FolderPicker);
+      $('mp-fp-search').addEventListener('input', renderFolderPickerRows);
+      $('mp-fp-up').addEventListener('click', () => {
+        if (fpStack.length > 0) {
+          const prev = fpStack.pop();
+          loadFolderPickerDir(prev.cid, prev.name, false);
+        } else {
+          loadFolderPickerDir('0', '115 网盘根目录', false);
+        }
+      });
+      $('mp-fp-pick-cur').addEventListener('click', () => {
+        if (typeof fpCallback === 'function') fpCallback({ cid: fpCurrentCid, name: fpCurrentName });
+        close115FolderPicker();
+      });
+    }
+
+    // Attach "浏览网盘" button next to #p115-root and #src-target
+    [['p115-root', '浏览网盘'], ['src-target', '浏览 115']].forEach(([inputId, label]) => {
+      const inp = $(inputId);
+      if (!inp || inp.dataset.mpFpBound) return;
+      inp.dataset.mpFpBound = '1';
+      const wrap = document.createElement('div');
+      wrap.className = 'mp-cid-input-wrap';
+      inp.parentNode.insertBefore(wrap, inp);
+      wrap.appendChild(inp);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary btn-sm';
+      btn.style.flexShrink = '0';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        open115FolderPicker((picked) => {
+          inp.value = picked.cid;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+        }, inp.value.trim() || '0');
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function close115FolderPicker() {
+    const mask = $('mp-fp-mask');
+    if (mask) mask.classList.remove('open');
+    fpCallback = null;
+  }
+
+  function renderFolderPickerRows() {
+    const list = $('mp-fp-list');
+    if (!list) return;
+    const q = ($('mp-fp-search')?.value || '').trim().toLowerCase();
+    const filtered = fpAllFolders.filter((f) => !q || f.name.toLowerCase().includes(q));
+    if (!filtered.length) {
+      list.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">当前目录下没有子文件夹，可直接点击右下角「选择当前目录」。</div>';
+      return;
+    }
+    list.innerHTML = filtered.map((f) => `
+      <div class="mp-fp-row">
+        <div class="mp-fp-row-name" data-fp-enter="${f.cid}" data-fp-name="${f.name.replace(/"/g, '&quot;')}">
+          <span>📁</span><span style="overflow:hidden;text-overflow:ellipsis;">${f.name.replace(/</g, '&lt;')}</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-fp-pick="${f.cid}" data-fp-name="${f.name.replace(/"/g, '&quot;')}">选择</button>
+      </div>`).join('');
+
+    list.querySelectorAll('[data-fp-enter]').forEach((el) => {
+      el.addEventListener('click', () => {
+        fpStack.push({ cid: fpCurrentCid, name: fpCurrentName });
+        loadFolderPickerDir(el.dataset.fpEnter, el.dataset.fpName, false);
+      });
+    });
+    list.querySelectorAll('[data-fp-pick]').forEach((el) => {
+      el.addEventListener('click', () => {
+        if (typeof fpCallback === 'function') fpCallback({ cid: el.dataset.fpPick, name: el.dataset.fpName });
+        close115FolderPicker();
+      });
+    });
+  }
+
+  async function loadFolderPickerDir(cid, name, resetStack) {
+    if (resetStack) fpStack = [];
+    fpCurrentCid = /^\d+$/.test(String(cid || '').trim()) ? String(cid).trim() : '0';
+    fpCurrentName = name || (fpCurrentCid === '0' ? '115 网盘根目录' : `目录 ${fpCurrentCid}`);
+    if ($('mp-fp-search')) $('mp-fp-search').value = '';
+    $('mp-fp-cur-info').textContent = `当前：${fpCurrentName}（CID: ${fpCurrentCid}）`;
+    $('mp-fp-up').style.display = (fpCurrentCid !== '0' || fpStack.length > 0) ? '' : 'none';
+    $('mp-fp-list').innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">正在读取 115 目录...</div>';
+    $('mp-fp-crumb').innerHTML = `<button type="button" id="mp-fp-go-root">115 根目录</button>${fpCurrentCid !== '0' ? ` <span>/</span> <span>${fpCurrentName.replace(/</g, '&lt;')}</span>` : ''}`;
+    const goRoot = $('mp-fp-go-root');
+    if (goRoot) goRoot.addEventListener('click', () => loadFolderPickerDir('0', '115 网盘根目录', true));
+
+    try {
+      const headers = {};
+      try {
+        const tok = localStorage.getItem('ark_token') || localStorage.getItem('token') || '';
+        if (tok) headers.Authorization = 'Bearer ' + tok;
+      } catch {}
+      const resp = await fetch(`/api/v1/p115/folders?cid=${encodeURIComponent(fpCurrentCid)}`, { headers });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error((data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`);
+      if (Array.isArray(data.path) && data.path.length) {
+        fpCurrentName = data.path[data.path.length - 1];
+        $('mp-fp-cur-info').textContent = `当前：${data.path.join(' / ')}（CID: ${fpCurrentCid}）`;
+      }
+      fpAllFolders = Array.isArray(data.folders) ? data.folders : [];
+      renderFolderPickerRows();
+    } catch (err) {
+      $('mp-fp-list').innerHTML = `<div style="padding:24px;text-align:center;color:var(--err);font-size:13px;">无法加载 115 目录：${String(err.message || err).replace(/</g, '&lt;')}<br/><span style="color:var(--muted);font-size:12px;">请先在「插件中心 → 115 网盘连接」配置有效 Cookie，或直接手动输入 CID。</span></div>`;
+    }
+  }
+
+  function open115FolderPicker(onSelect, initialCid) {
+    mountFolderPickerUI();
+    fpCallback = onSelect;
+    $('mp-fp-mask').classList.add('open');
+    loadFolderPickerDir(initialCid || '0', '', true);
+  }
+  window.open115FolderPicker = open115FolderPicker;
+
+  async function mountOnboardingChecklist() {
+    const tasksView = $('view-tasks');
+    if (!tasksView) return;
+    try {
+      if (localStorage.getItem('ark_onboard_dismissed') === '1') return;
+    } catch {}
+    try {
+      const [p115Res, rulesRes, plansRes] = await Promise.all([
+        fetch('/api/v1/settings/p115').then((r) => r.ok ? r.json() : null).catch(() => null),
+        fetch('/archiver/api/v1/rules').then((r) => r.ok ? r.json() : null).catch(() => null),
+        fetch('/archiver/api/v1/plans').then((r) => r.ok ? r.json() : null).catch(() => null),
+      ]);
+      const step1 = !!(p115Res && (p115Res.connected || p115Res.has_cookie));
+      const step2 = !!(p115Res && p115Res.cloud_root_cid);
+      const rObj = rulesRes && (rulesRes.rules || rulesRes);
+      const step3 = !!(rObj && rObj.default_output_root_cid);
+      const plans = plansRes && (plansRes.plans || plansRes.items || []);
+      const step4 = Array.isArray(plans) && plans.length > 0;
+      if (step1 && step2 && step3 && step4) return; // All done! Auto-hide!
+
+      const old = $('mp-checklist-card');
+      if (old) old.remove();
+      const card = document.createElement('div');
+      card.id = 'mp-checklist-card';
+      card.className = 'mp-checklist-card';
+      const doneCnt = [step1, step2, step3, step4].filter(Boolean).length;
+      card.innerHTML = `
+        <div class="mp-checklist-head">
+          <h3 class="mp-checklist-title">快速上手进度（${doneCnt} / 4）</h3>
+          <button type="button" class="btn btn-secondary btn-sm" id="mp-cl-dismiss">隐藏引导</button>
+        </div>
+        <div class="mp-checklist-steps">
+          <div class="mp-cl-step ${step1 ? 'done' : ''}" data-cl="p115">
+            <div class="mp-cl-step-top"><span>第 1 步</span><span>${step1 ? '✅ 已完成' : '待配置 →'}</span></div>
+            <div class="mp-cl-step-name">连接 115 账号</div>
+            <div class="mp-cl-step-desc">粘贴 Cookie 授权网盘访问</div>
+          </div>
+          <div class="mp-cl-step ${step2 ? 'done' : ''}" data-cl="p115">
+            <div class="mp-cl-step-top"><span>第 2 步</span><span>${step2 ? '✅ 已完成' : '待配置 →'}</span></div>
+            <div class="mp-cl-step-name">初始化 3 目录</div>
+            <div class="mp-cl-step-desc">选择云根目录一键建库</div>
+          </div>
+          <div class="mp-cl-step ${step3 ? 'done' : ''}" data-cl="storage">
+            <div class="mp-cl-step-top"><span>第 3 步</span><span>${step3 ? '✅ 已完成' : '待配置 →'}</span></div>
+            <div class="mp-cl-step-name">设置默认成品库</div>
+            <div class="mp-cl-step-desc">指定整理后统一输出目录</div>
+          </div>
+          <div class="mp-cl-step ${step4 ? 'done' : ''}" data-cl="workbench">
+            <div class="mp-cl-step-top"><span>第 4 步</span><span>${step4 ? '✅ 已完成' : '去试跑 →'}</span></div>
+            <div class="mp-cl-step-name">发起首次扫描</div>
+            <div class="mp-cl-step-desc">扫描目录生成整理方案</div>
+          </div>
+        </div>
+      `;
+      tasksView.insertBefore(card, tasksView.firstChild);
+      $('mp-cl-dismiss').addEventListener('click', () => {
+        try { localStorage.setItem('ark_onboard_dismissed', '1'); } catch {}
+        card.remove();
+      });
+      card.querySelectorAll('[data-cl]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const act = el.dataset.cl;
+          if (act === 'p115') {
+            const p = UNIFIED_PLUGINS.find((x) => x.id === 'cloud115');
+            if (p) openArkPluginPage(p.name, p.paneId, p.loader);
+          } else if (act === 'storage') {
+            const p = UNIFIED_PLUGINS.find((x) => x.id === 'storage');
+            if (p) openArchiverStoragePlugin(p);
+          } else {
+            unifiedSwitchTab('workbench');
+          }
+        });
+      });
+    } catch {}
   }
 
 })();
