@@ -91,6 +91,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/v1/settings/p115", s.requireRole("admin", s.handleGetP115))
 	s.mux.HandleFunc("PUT /api/v1/settings/p115", s.requireRole("admin", s.handlePutP115))
 	s.mux.HandleFunc("POST /api/v1/settings/p115/init-root", s.requireRole("admin", s.handleInitCloudRoot))
+	s.mux.HandleFunc("GET /api/v1/p115/folders", s.requireRole("admin", s.handleListP115Folders))
 	s.mux.HandleFunc("POST /api/v1/monitor/life-check", s.requireRole("admin", s.handleTriggerLifeCheck))
 	s.mux.HandleFunc("POST /api/v1/monitor/local-scan", s.requireRole("admin", s.handleTriggerLocalScan))
 	s.mux.HandleFunc("POST /api/v1/monitor/cloud-scan", s.requireRole("admin", s.handleTriggerCloudScan))
